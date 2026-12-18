@@ -311,7 +311,7 @@ function aplicarEstadoRemoto(remoto) {
     if (typeof ultimoCoreMostrado !== 'undefined') {
         ultimoCoreMostrado = state.coreBalance;
     }
-    renderTodo('Datos cargados desde Supabase.');
+    renderTodo('Datos cargados desde la nube.');
 }
 
 async function sincronizarConNube(opciones = {}) {
@@ -353,7 +353,7 @@ async function sincronizarConNube(opciones = {}) {
             if (remoto && remoto.payload) {
                 aplicarEstadoRemoto(remoto);
                 guardarUsuarioHidratado(userId);
-                setFeedbackCloud('Cargado desde Supabase.');
+                setFeedbackCloud('Cargado desde la nube.');
                 setEstadoCloudTexto('☁️ OK');
                 return;
             }
