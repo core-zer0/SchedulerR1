@@ -3,17 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Horario Semanal</title>
-    
+    <title>CORE APP</title>
+
     <!-- Enlace al manifest para que el Rabbit R1 lo valide -->
     <link rel="manifest" href="manifest.json">
 
     <style>
+        :root {
+            --bg-main: #0c0d10;
+            --bg-glass: rgba(26, 28, 34, 0.72);
+            --bg-glass-strong: rgba(34, 37, 45, 0.86);
+            --bg-card: rgba(24, 26, 32, 0.74);
+            --bg-input: rgba(44, 47, 56, 0.75);
+            --border: rgba(255, 255, 255, 0.09);
+            --border-bright: rgba(255, 255, 255, 0.18);
+            --text: #f2f4f8;
+            --muted: #98a0b0;
+            --accent: #f5b942;
+            --accent-soft: rgba(245, 185, 66, 0.14);
+            --ok: #30d158;
+            --bad: #ff453a;
+            --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
 
@@ -22,271 +39,1180 @@
         }
 
         body {
-            background-color: #121212;
-            color: #e0e0e0;
-            padding: 12px;
-            padding-bottom: 60px;
+            background-color: var(--bg-main);
+            background-image:
+                radial-gradient(circle at 15% 0%, rgba(77, 166, 255, 0.11), transparent 45%),
+                radial-gradient(circle at 88% 8%, rgba(245, 185, 66, 0.09), transparent 42%);
+            background-attachment: fixed;
+            color: var(--text);
+            padding: 10px;
+            padding-bottom: 64px;
+            font-size: 14px;
+            min-height: 100vh;
         }
 
         .container {
-            max-width: 100%;
+            max-width: 680px;
             margin: 0 auto;
         }
 
-        .header {
-            text-align: center;
-            margin-bottom: 20px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #2a2a2a;
+        /* --- ANIMACIONES SUAVES --- */
+        @keyframes itemEnter {
+            from {
+                opacity: 0;
+                transform: translateY(6px) scale(0.99);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
         }
 
-        .header h1 {
-            font-size: 1.3rem;
-            font-weight: 400;
-            letter-spacing: 1px;
-            color: #ffffff;
+        @keyframes viewEnter {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
-        .day-card {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            margin-bottom: 14px;
-            padding: 12px;
-            transition: border-color 0.2s;
+        @keyframes corePop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.05); }
+            100% { transform: scale(1); }
         }
 
-        .day-card:focus-within {
-            border-color: #444444;
+        .core-pop {
+            animation: corePop 0.28s var(--ease-apple);
         }
 
-        .day-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* --- CASILLERO SEMANAL (CRISTAL OSCURO) --- */
+        .week-grid-wrap {
+            background: var(--bg-glass);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--border-bright);
+            border-radius: 14px;
+            padding: 8px 6px;
             margin-bottom: 8px;
+            position: sticky;
+            top: 6px;
+            z-index: 20;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
         }
 
-        .day-title {
-            font-size: 1rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #a0a0a0;
+        .week-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            text-align: center;
         }
 
-        .btn-add {
-            background: #2d2d2d;
-            color: #ffffff;
-            border: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 6px;
-            font-size: 1.2rem;
-            cursor: pointer;
-            display: flex;
+        .week-table th {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--muted);
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+            transition: color 0.2s var(--ease-apple);
+        }
+
+        .week-table th.today-col {
+            color: var(--accent);
+        }
+
+        .week-table td {
+            vertical-align: middle;
+            border-right: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .week-table td:last-child,
+        .week-table th:last-child {
+            border-right: none;
+        }
+
+        .row-p1 td {
+            height: 26px;
+            padding-top: 6px;
+        }
+
+        .dot-p1 {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(12, 13, 16, 0.85), 0 0 8px rgba(255, 255, 255, 0.12);
+            transition: transform 0.25s var(--ease-apple), background-color 0.25s var(--ease-apple);
+        }
+
+        .row-secondary td {
+            height: 20px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+        }
+
+        .dots-stack {
+            display: inline-flex;
             align-items: center;
             justify-content: center;
+            min-height: 12px;
         }
 
-        .btn-add:active {
-            background: #404040;
+        .dot-sub {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(24, 26, 32, 0.9);
+            margin-left: -4px;
+            transition: transform 0.2s var(--ease-apple), background-color 0.2s var(--ease-apple);
         }
 
-        .slots-list {
+        .dot-sub:first-child {
+            margin-left: 0;
+        }
+
+        /* --- BARRA SALDO CORE + BOTÓN CLOUD --- */
+        .core-strip {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            background: rgba(36, 30, 18, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(245, 185, 66, 0.28);
+            border-radius: 12px;
+            padding: 7px 12px;
+            margin-bottom: 8px;
+            font-size: 0.84rem;
+            position: sticky;
+            top: 98px;
+            z-index: 19;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+            transition: border-color 0.25s var(--ease-apple);
+        }
+
+        .core-strip-value {
+            color: var(--accent);
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .btn-cloud-pill {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border: 1px solid var(--border-bright);
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 600;
+        }
+
+        .btn-cloud-pill:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .cloud-drawer {
+            display: none;
+            margin-bottom: 10px;
+        }
+
+        .cloud-drawer.open {
+            display: block;
+            animation: viewEnter 0.2s var(--ease-apple);
+        }
+
+        /* --- NAVEGACIÓN (SEGMENTED CONTROL TIPO APPLE) --- */
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin-bottom: 12px;
+            background: rgba(20, 22, 27, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 3px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--muted);
+            padding: 8px 6px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.84rem;
+            cursor: pointer;
+            transition: background-color 0.22s var(--ease-apple), color 0.22s var(--ease-apple), transform 0.15s var(--ease-apple);
+        }
+
+        .tab-btn:active {
+            transform: scale(0.97);
+        }
+
+        .tab-btn.active {
+            background: var(--bg-glass-strong);
+            color: #ffffff;
+            border-color: var(--border);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+            animation: viewEnter 0.24s var(--ease-apple);
+        }
+
+        /* --- TARJETAS Y CONTROLES --- */
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 11px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-title {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--muted);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .form-stack {
             display: flex;
             flex-direction: column;
             gap: 8px;
         }
 
-        .slot-row {
+        .form-row {
             display: flex;
-            gap: 4px; /* Reducido un poco para que quepan todos los botones */
+            gap: 6px;
+            flex-wrap: wrap;
             align-items: center;
         }
 
-        .slot-input {
-            flex: 1;
-            background: #262626;
-            border: 1px solid #333333;
+        input, select {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
             color: #ffffff;
-            padding: 10px;
-            border-radius: 6px;
-            font-size: 0.95rem;
-            /* Evitamos que el input se haga muy pequeño */
-            min-width: 11; 
+            padding: 8px 10px;
+            border-radius: 9px;
+            font-size: 0.9rem;
+            min-width: 0;
+            transition: border-color 0.2s var(--ease-apple), background-color 0.2s var(--ease-apple);
         }
 
-        .slot-input:focus {
+        input:focus, select:focus {
             outline: none;
-            border-color: #555555;
-            background: #2d2d2d;
+            border-color: rgba(245, 185, 66, 0.55);
+            background: rgba(54, 58, 70, 0.88);
         }
 
-        /* --- NUEVOS BOTONES DE MOVER --- */
-        .btn-move {
-            background: #262626;
-            color: #a0a0a0;
-            border: 1px solid #333333;
-            width: 32px;
-            height: 38px;
-            border-radius: 6px;
-            font-size: 1.1rem;
+        input.grow {
+            flex: 1 1 140px;
+        }
+
+        input[type="color"] {
+            width: 42px;
+            height: 36px;
+            padding: 2px;
+            border-radius: 9px;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
 
-        .btn-move:active {
-            background: #3a3a3a;
-            color: #ffffff;
+        .diff-slider {
+            display: inline-flex;
+            background: rgba(14, 15, 19, 0.75);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 2px;
+            gap: 2px;
         }
 
-        .btn-move:disabled {
-            opacity: 0.2;
+        .diff-opt {
+            background: transparent;
+            color: var(--muted);
+            padding: 6px 9px;
+            font-size: 0.8rem;
+            border-radius: 7px;
+            font-weight: 600;
+            transition: background-color 0.2s var(--ease-apple), color 0.2s var(--ease-apple), transform 0.14s var(--ease-apple);
+        }
+
+        .diff-opt:active {
+            transform: scale(0.95);
+        }
+
+        .diff-opt.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border: 1px solid rgba(245, 185, 66, 0.35);
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.14s var(--ease-apple), background-color 0.2s var(--ease-apple), opacity 0.2s var(--ease-apple);
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.94);
+        }
+
+        button:disabled {
+            opacity: 0.25;
             cursor: default;
         }
 
-        /* --- BOTÓN DE BORRAR --- */
-        .btn-delete {
-            background: #331c1c;
-            color: #ff6b6b;
-            border: 1px solid #4a2323;
-            width: 34px;
-            height: 38px;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        .btn-primary {
+            background: rgba(68, 72, 84, 0.8);
+            color: #ffffff;
+            border: 1px solid var(--border-bright);
+            padding: 8px 13px;
+            font-size: 0.88rem;
         }
 
-        .btn-delete:active {
-            background: #4a2323;
+        .btn-primary:hover {
+            background: rgba(84, 89, 104, 0.9);
+        }
+
+        .btn-plus {
+            background: rgba(48, 209, 88, 0.16);
+            color: var(--ok);
+            border: 1px solid rgba(48, 209, 88, 0.32);
+            min-width: 34px;
+            height: 34px;
+            font-size: 1.05rem;
+        }
+
+        .btn-minus {
+            background: rgba(255, 69, 58, 0.16);
+            color: var(--bad);
+            border: 1px solid rgba(255, 69, 58, 0.32);
+            min-width: 34px;
+            height: 34px;
+            font-size: 1.05rem;
+        }
+
+        .btn-move {
+            background: var(--bg-input);
+            color: #c8ceda;
+            border: 1px solid var(--border);
+            width: 28px;
+            height: 34px;
+            font-size: 0.95rem;
+        }
+
+        .btn-del {
+            background: rgba(255, 69, 58, 0.1);
+            color: #ff7b72;
+            border: 1px solid rgba(255, 69, 58, 0.22);
+            width: 28px;
+            height: 34px;
+            font-size: 0.85rem;
+        }
+
+        .btn-buy {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border: 1px solid rgba(245, 185, 66, 0.36);
+            padding: 7px 11px;
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        /* --- HÁBITOS --- */
+        .day-section-title {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--muted);
+            margin: 12px 4px 6px;
+        }
+
+        .day-section-title.today-title {
+            color: var(--accent);
+        }
+
+        .habit-item {
+            background: rgba(24, 26, 32, 0.68);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--habit-color, #4da6ff);
+            border-radius: 11px;
+            padding: 6px 8px;
+            margin-bottom: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            animation: itemEnter 0.22s var(--ease-apple);
+            transition: border-color 0.2s var(--ease-apple), background-color 0.2s var(--ease-apple);
+        }
+
+        .habit-item:hover {
+            background: rgba(32, 35, 43, 0.8);
+            border-color: var(--border-bright);
+        }
+
+        .habit-meta {
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-top: 1px;
+        }
+
+        .btn-plus,
+        .btn-minus,
+        .btn-move,
+        .btn-del {
+            height: 28px;
+        }
+
+        .btn-plus,
+        .btn-minus {
+            min-width: 30px;
+            padding: 0 6px;
+            font-size: 1rem;
+        }
+
+        .btn-move,
+        .btn-del {
+            width: 26px;
+            font-size: 0.85rem;
+        }
+
+        .habit-name {
+            font-weight: 600;
+            color: #ffffff;
+            word-break: break-word;
+        }
+
+        .habit-actions {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+
+        /* --- TAREAS --- */
+        .task-item {
+            background: rgba(24, 26, 32, 0.68);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 9px 10px;
+            margin-bottom: 7px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            animation: itemEnter 0.22s var(--ease-apple);
+        }
+
+        .task-title {
+            color: #ffffff;
+            word-break: break-word;
+            flex: 1;
+        }
+
+        .task-reward {
+            font-size: 0.76rem;
+            color: var(--accent);
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        /* --- TIENDA --- */
+        .shop-item {
+            background: rgba(24, 26, 32, 0.68);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 9px 10px;
+            margin-bottom: 7px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            animation: itemEnter 0.22s var(--ease-apple);
+        }
+
+        .shop-name {
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .shop-price {
+            font-size: 0.8rem;
+            color: var(--accent);
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .empty-msg {
+            color: var(--muted);
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 16px 8px;
+        }
+
+        .feedback {
+            font-size: 0.78rem;
+            color: var(--accent);
+            min-height: 18px;
+            margin-top: 5px;
         }
     </style>
 </head>
 <body>
-
     <div class="container">
-        <div class="header">
-            <h1>MI HORARIO V08</h1>
+        <!-- CASILLERO SEMANAL DE HÁBITOS -->
+        <header class="week-grid-wrap" aria-label="Resumen semanal de hábitos">
+            <table class="week-table">
+                <thead>
+                    <tr id="week-header-row"></tr>
+                </thead>
+                <tbody>
+                    <tr class="row-p1" id="week-p1-row"></tr>
+                    <tr class="row-secondary" id="week-sub-row"></tr>
+                </tbody>
+            </table>
+        </header>
+
+        <!-- SALDO CORE + BOTÓN ACCESO CLOUD -->
+        <div class="core-strip" id="core-strip">
+            <span class="core-strip-value" id="core-display">🪙 0 / 100 CORE</span>
+            <button type="button" class="btn-cloud-pill" id="cloud-btn-label" onclick="toggleCloudDrawer()" title="Sincronización opcional en la nube">☁️ Local</button>
         </div>
-        <div id="schedule-container"></div>
+
+        <!-- PANEL DESPLEGABLE DE LOGIN / SINCRONIZACIÓN (OPCIONAL) -->
+        <div class="card cloud-drawer" id="cloud-drawer">
+            <div class="card-title">Sincronización en la nube</div>
+
+            <form id="cloud-login-form" class="form-stack" onsubmit="onCloudLoginSubmit(event)">
+                <div class="form-row">
+                    <input type="text" id="cloud-user-input" class="grow" placeholder="Usuario" autocomplete="username">
+                    <input type="password" id="cloud-pass-input" class="grow" placeholder="Contraseña" autocomplete="current-password">
+                </div>
+                <div class="form-row">
+                    <button type="submit" class="btn-primary">Entrar y sincronizar</button>
+                    <button type="button" class="btn-primary" onclick="toggleCloudDrawer()">Cerrar</button>
+                </div>
+            </form>
+
+            <div id="cloud-active-box" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="cloud-user-email" style="font-size:0.8rem; color:var(--ok);"></span>
+                <div class="form-row">
+                    <button type="button" class="btn-primary" id="cloud-toggle-sync-btn" onclick="onToggleCloudSync()">Sync: ON</button>
+                    <button type="button" class="btn-primary" onclick="sincronizarConNube()">Ahora</button>
+                    <button type="button" class="btn-del" style="width:auto; padding:0 9px;" onclick="logoutSupabase()">Salir</button>
+                </div>
+            </div>
+
+            <div class="feedback" id="cloud-feedback">Modo local activo. Inicia sesión solo si quieres sincronizar entre dispositivos.</div>
+        </div>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="habits" onclick="cambiarTab('habits')">Hábitos</button>
+            <button class="tab-btn" data-tab="tasks" onclick="cambiarTab('tasks')">Tareas</button>
+            <button class="tab-btn" data-tab="shop" onclick="cambiarTab('shop')">Tienda</button>
+        </nav>
+
+        <!-- VISTA 1: HÁBITOS -->
+        <section id="view-habits" class="view active">
+            <div class="card">
+                <div class="card-title">Nuevo hábito (orden de prioridad por día)</div>
+                <div class="form-stack">
+                    <div class="form-row">
+                        <input type="text" id="habit-name" class="grow" placeholder="Ej: Entrenar / Leer 20 min">
+                        <input type="color" id="habit-color" value="#4da6ff" title="Color del hábito">
+                    </div>
+                    <div class="form-row">
+                        <select id="habit-day" onchange="this.dataset.userTouched='1'">
+                            <option value="lunes">Lunes</option>
+                            <option value="martes">Martes</option>
+                            <option value="miercoles">Miércoles</option>
+                            <option value="jueves">Jueves</option>
+                            <option value="viernes">Viernes</option>
+                            <option value="sabado">Sábado</option>
+                            <option value="domingo">Domingo</option>
+                        </select>
+                        <select id="habit-diff">
+                            <option value="0.5">+ 0.5🪙</option>
+                            <option value="1" selected>+ 1🪙</option>
+                            <option value="5">+ 5🪙</option>
+                        </select>
+                        <button class="btn-primary" onclick="crearHabito()">+ Añadir</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="habits-list"></div>
+        </section>
+
+        <!-- VISTA 2: TAREAS (SIN FECHA NI DÍA) -->
+        <section id="view-tasks" class="view">
+            <div class="card">
+                <div class="card-title">Tareas</div>
+                <div class="form-stack">
+                    <div class="form-row">
+                        <input type="text" id="task-name" class="grow" placeholder="Ej: Revisar DNS / Ordenar mesa">
+                    </div>
+                    <div class="form-row">
+                        <div class="diff-slider" id="task-diff-slider" role="group" aria-label="Dificultad de la tarea">
+                            <button type="button" class="diff-opt" data-val="0.5" onclick="seleccionarDiffTarea(0.5)">+ 0.5🪙</button>
+                            <button type="button" class="diff-opt active" data-val="1" onclick="seleccionarDiffTarea(1)">+ 1🪙</button>
+                            <button type="button" class="diff-opt" data-val="5" onclick="seleccionarDiffTarea(5)">+ 5🪙</button>
+                        </div>
+                        <button class="btn-primary" onclick="crearTarea()">+ Añadir</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tasks-list"></div>
+        </section>
+
+        <!-- VISTA 3: TIENDA Y DINERO DESTINADO A RECOMPENSA -->
+        <section id="view-shop" class="view">
+            <div class="card">
+                <div class="card-title">Dinero destinado a recompensas o caprichos (CORE)</div>
+                <div class="form-row">
+                    <input type="number" id="max-core-input" min="0" step="0.5" placeholder="Ej: 500" style="width: 120px;">
+                    <button class="btn-primary" onclick="guardarMaxCore()">Guardar tope</button>
+                </div>
+                <div class="feedback" id="shop-feedback"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Añadir producto a la tienda</div>
+                <div class="form-row">
+                    <input type="text" id="prod-name" class="grow" placeholder="Ej: Videoconsola">
+                    <input type="number" id="prod-cost" min="0.5" step="0.5" placeholder="CORE" style="width: 95px;">
+                    <button class="btn-primary" onclick="crearProducto()">+ Crear</button>
+                </div>
+            </div>
+
+            <div id="shop-list"></div>
+        </section>
     </div>
 
     <script>
-        const d_semana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-        
-        let datosHorario = JSON.parse(localStorage.getItem('rabbit_horario')) || {
-            'Lunes': [], 'Martes': [], 'Miércoles': [], 'Jueves': [], 'Viernes': [], 'Sábado': [], 'Domingo': []
+        const STORAGE_KEY = 'rabbit_core_rework_v2';
+
+        const DIAS_SEMANA = [
+            { key: 'lunes', label: 'Lunes', short: 'L' },
+            { key: 'martes', label: 'Martes', short: 'M' },
+            { key: 'miercoles', label: 'Miércoles', short: 'M' },
+            { key: 'jueves', label: 'Jueves', short: 'J' },
+            { key: 'viernes', label: 'Viernes', short: 'V' },
+            { key: 'sabado', label: 'Sábado', short: 'S' },
+            { key: 'domingo', label: 'Domingo', short: 'D' }
+        ];
+
+        function obtenerDiaHoyKey() {
+            const jsDay = new Date().getDay();
+            const idx = jsDay === 0 ? 6 : jsDay - 1;
+            return DIAS_SEMANA[idx].key;
+        }
+
+        const estadoInicial = {
+            updatedAt: Date.now(),
+            tabActiva: 'habits',
+            coreBalance: 0,
+            maxCore: 100,
+            habits: [],
+            tasks: [],
+            products: []
         };
 
-        function guardarDatos() {
-            localStorage.setItem('rabbit_horario', JSON.stringify(datosHorario));
-        }
-
-        function renderizarHorario() {
-            const container = document.getElementById('schedule-container');
-            container.innerHTML = '';
-
-            d_semana.forEach(dia => {
-                const card = document.createElement('div');
-                card.className = 'day-card';
-
-                const dayHeader = document.createElement('div');
-                dayHeader.className = 'day-header';
-                dayHeader.innerHTML = `
-                    <span class="day-title">${dia}</span>
-                    <button class="btn-add" onclick="añadirTramo('${dia}')">+</button>
-                `;
-                card.appendChild(dayHeader);
-
-                const slotsList = document.createElement('div');
-                slotsList.className = 'slots-list';
-
-                datosHorario[dia].forEach((textoTramo, index) => {
-                    const row = document.createElement('div');
-                    row.className = 'slot-row';
-
-                    const input = document.createElement('input');
-                    input.type = 'text';
-                    input.className = 'slot-input';
-                    input.value = textoTramo;
-                    input.placeholder = "ej: 08:00 - Desayuno";
-                    
-                    input.oninput = (e) => {
-                        datosHorario[dia][index] = e.target.value;
-                        guardarDatos();
-                    };
-
-                    // --- BOTÓN SUBIR ---
-                    const btnUp = document.createElement('button');
-                    btnUp.className = 'btn-move';
-                    btnUp.innerHTML = '↑';
-                    btnUp.disabled = index === 0; // Desactiva si es el primero
-                    btnUp.onclick = () => moverTramo(dia, index, -1);
-
-                    // --- BOTÓN BAJAR ---
-                    const btnDown = document.createElement('button');
-                    btnDown.className = 'btn-move';
-                    btnDown.innerHTML = '↓';
-                    btnDown.disabled = index === datosHorario[dia].length - 1; // Desactiva si es el último
-                    btnDown.onclick = () => moverTramo(dia, index, 1);
-
-                    // --- BOTÓN BORRAR ---
-                    const btnDel = document.createElement('button');
-                    btnDel.className = 'btn-delete';
-                    btnDel.innerHTML = '✕';
-                    btnDel.onclick = () => borrarTramo(dia, index);
-
-                    row.appendChild(input);
-                    row.appendChild(btnUp);
-                    row.appendChild(btnDown);
-                    row.appendChild(btnDel);
-                    slotsList.appendChild(row);
-                });
-
-                card.appendChild(slotsList);
-                container.appendChild(card);
-            });
-        }
-
-        function añadirTramo(dia) {
-            datosHorario[dia].push('');
-            guardarDatos();
-            renderizarHorario();
-        }
-
-        function borrarTramo(dia, index) {
-            datosHorario[dia].splice(index, 1);
-            guardarDatos();
-            renderizarHorario();
-        }
-
-        // --- NUEVA FUNCIÓN PARA MOVER TRAMOS ---
-        function moverTramo(dia, index, direccion) {
-            // direccion: -1 (subir) o 1 (bajar)
-            const nuevoIndex = index + direccion;
-            
-            // Verificamos que no se salga de los límites del array
-            if (nuevoIndex >= 0 && nuevoIndex < datosHorario[dia].length) {
-                // Intercambiamos los elementos
-                const temp = datosHorario[dia][index];
-                datosHorario[dia][index] = datosHorario[dia][nuevoIndex];
-                datosHorario[dia][nuevoIndex] = temp;
-                
-                guardarDatos();
-                renderizarHorario();
+        function cargarEstado() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                if (!raw) return structuredClone(estadoInicial);
+                return {
+                    ...structuredClone(estadoInicial),
+                    ...raw,
+                    habits: Array.isArray(raw.habits) ? raw.habits : [],
+                    tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
+                    products: Array.isArray(raw.products) ? raw.products : []
+                };
+            } catch {
+                return structuredClone(estadoInicial);
             }
         }
 
-        // Inicializar la app al cargar
-        renderizarHorario();
+        let state = cargarEstado();
+        let tareaDiffSeleccionada = 1;
+        let ultimoCoreMostrado = state.coreBalance;
+
+        function clampCore(valor) {
+            const tope = Math.max(0, Number(state.maxCore) || 0);
+            const limpio = Math.max(0, Math.min(tope, Number(valor) || 0));
+            return Math.round(limpio * 100) / 100;
+        }
+
+        function formatCore(num) {
+            return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
+        }
+
+        function guardarEstado(feedbackMsg = '') {
+            state.coreBalance = clampCore(state.coreBalance);
+            state.updatedAt = Date.now();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderTodo(feedbackMsg);
+
+            if (typeof programarGuardadoNube === 'function') {
+                programarGuardadoNube();
+            }
+        }
+
+        function cambiarTab(tab) {
+            state.tabActiva = tab;
+            guardarEstado();
+        }
+
+        // --- CONTROLES PANEL CLOUD ---
+        function toggleCloudDrawer() {
+            const drawer = document.getElementById('cloud-drawer');
+            if (drawer) drawer.classList.toggle('open');
+        }
+
+        async function onCloudLoginSubmit(ev) {
+            if (ev) ev.preventDefault();
+            const userInput = document.getElementById('cloud-user-input').value;
+            const passInput = document.getElementById('cloud-pass-input').value;
+            if (typeof loginSupabase === 'function') {
+                const ok = await loginSupabase(userInput, passInput);
+                if (ok) {
+                    document.getElementById('cloud-pass-input').value = '';
+                }
+            }
+        }
+
+        function onToggleCloudSync() {
+            if (typeof cloudEnabled !== 'undefined' && typeof setCloudEnabled === 'function') {
+                setCloudEnabled(!cloudEnabled);
+            }
+        }
+
+        // --- HÁBITOS ---
+        function crearHabito() {
+            const inputNombre = document.getElementById('habit-name');
+            const nombre = inputNombre.value.trim();
+            if (!nombre) return;
+
+            const dia = document.getElementById('habit-day').value || obtenerDiaHoyKey();
+            const dificultad = Number(document.getElementById('habit-diff').value) || 1;
+            const color = document.getElementById('habit-color').value || '#4da6ff';
+
+            state.habits.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                nombre,
+                dia,
+                dificultad,
+                color
+            });
+
+            inputNombre.value = '';
+            guardarEstado();
+        }
+
+        function ajustarHabito(id, signo) {
+            const habito = state.habits.find(h => h.id === id);
+            if (!habito) return;
+            const delta = (Number(habito.dificultad) || 1) * signo;
+            state.coreBalance = clampCore(state.coreBalance + delta);
+            guardarEstado();
+        }
+
+        function moverHabitoEnDia(id, dir) {
+            const habito = state.habits.find(h => h.id === id);
+            if (!habito) return;
+
+            const indicesDelDia = [];
+            state.habits.forEach((h, idx) => {
+                if (h.dia === habito.dia) indicesDelDia.push(idx);
+            });
+
+            const posEnDia = indicesDelDia.findIndex(idx => state.habits[idx].id === id);
+            const nuevaPosEnDia = posEnDia + dir;
+            if (nuevaPosEnDia < 0 || nuevaPosEnDia >= indicesDelDia.length) return;
+
+            const idxA = indicesDelDia[posEnDia];
+            const idxB = indicesDelDia[nuevaPosEnDia];
+            const temp = state.habits[idxA];
+            state.habits[idxA] = state.habits[idxB];
+            state.habits[idxB] = temp;
+
+            guardarEstado();
+        }
+
+        function borrarHabito(id) {
+            state.habits = state.habits.filter(h => h.id !== id);
+            guardarEstado();
+        }
+
+        // --- TAREAS ---
+        function seleccionarDiffTarea(val) {
+            tareaDiffSeleccionada = Number(val) || 1;
+            document.querySelectorAll('#task-diff-slider .diff-opt').forEach(btn => {
+                btn.classList.toggle('active', Number(btn.dataset.val) === tareaDiffSeleccionada);
+            });
+        }
+
+        function crearTarea() {
+            const input = document.getElementById('task-name');
+            const nombre = input.value.trim();
+            if (!nombre) return;
+
+            state.tasks.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                nombre,
+                dificultad: tareaDiffSeleccionada
+            });
+
+            input.value = '';
+            guardarEstado();
+        }
+
+        function completarTarea(index) {
+            const tarea = state.tasks[index];
+            if (!tarea) return;
+            const recompensa = Number(tarea.dificultad) || 1;
+            state.tasks.splice(index, 1);
+            state.coreBalance = clampCore(state.coreBalance + recompensa);
+            guardarEstado();
+        }
+
+        function borrarTarea(index) {
+            state.tasks.splice(index, 1);
+            guardarEstado();
+        }
+
+        // --- TIENDA Y TOPE CORE ---
+        function guardarMaxCore() {
+            const val = Number(document.getElementById('max-core-input').value);
+            if (Number.isNaN(val) || val < 0) return;
+            state.maxCore = Math.round(val * 100) / 100;
+            state.coreBalance = clampCore(state.coreBalance);
+            guardarEstado('Tope de recompensa actualizado.');
+        }
+
+        function crearProducto() {
+            const nameEl = document.getElementById('prod-name');
+            const costEl = document.getElementById('prod-cost');
+            const nombre = nameEl.value.trim();
+            const coste = Number(costEl.value);
+
+            if (!nombre || Number.isNaN(coste) || coste <= 0) return;
+
+            state.products.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                nombre,
+                coste: Math.round(coste * 100) / 100
+            });
+
+            nameEl.value = '';
+            costEl.value = '';
+            guardarEstado('Producto añadido a la tienda.');
+        }
+
+        function comprarProducto(index) {
+            const prod = state.products[index];
+            if (!prod) return;
+            if (state.coreBalance < prod.coste) {
+                renderTodo('No tienes suficientes CORE para este producto.');
+                return;
+            }
+            state.maxCore = Math.max(0, Math.round((state.maxCore - prod.coste) * 100) / 100);
+            state.coreBalance = clampCore(state.coreBalance - prod.coste);
+            guardarEstado(`Canjeado: ${prod.nombre} (-${formatCore(prod.coste)} CORE)`);
+        }
+
+        function borrarProducto(index) {
+            state.products.splice(index, 1);
+            guardarEstado('Producto eliminado.');
+        }
+
+        // --- RENDER ---
+        function renderTodo(feedbackMsg = '') {
+            renderCasilleroSemanal();
+
+            const coreEl = document.getElementById('core-display');
+            const stripEl = document.getElementById('core-strip');
+            coreEl.textContent = `🪙 ${formatCore(state.coreBalance)} / ${formatCore(state.maxCore)} CORE`;
+
+            if (state.coreBalance !== ultimoCoreMostrado) {
+                ultimoCoreMostrado = state.coreBalance;
+                stripEl.classList.remove('core-pop');
+                void stripEl.offsetWidth;
+                stripEl.classList.add('core-pop');
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === state.tabActiva);
+            });
+            document.querySelectorAll('.view').forEach(sec => {
+                sec.classList.toggle('active', sec.id === `view-${state.tabActiva}`);
+            });
+
+            const hoyKey = obtenerDiaHoyKey();
+            const habitDaySelect = document.getElementById('habit-day');
+            if (habitDaySelect && !habitDaySelect.dataset.userTouched) {
+                habitDaySelect.value = hoyKey;
+            }
+
+            renderHabitos();
+            renderTareas();
+            renderTienda(feedbackMsg);
+        }
+
+        function renderCasilleroSemanal() {
+            const headerRow = document.getElementById('week-header-row');
+            const p1Row = document.getElementById('week-p1-row');
+            const subRow = document.getElementById('week-sub-row');
+
+            headerRow.innerHTML = '';
+            p1Row.innerHTML = '';
+            subRow.innerHTML = '';
+
+            const hoyKey = obtenerDiaHoyKey();
+
+            DIAS_SEMANA.forEach(d => {
+                const habitosDia = state.habits.filter(h => h.dia === d.key);
+
+                const th = document.createElement('th');
+                th.textContent = d.short;
+                if (d.key === hoyKey) th.className = 'today-col';
+                headerRow.appendChild(th);
+
+                const tdP1 = document.createElement('td');
+                if (habitosDia.length >= 1) {
+                    const dot1 = document.createElement('span');
+                    dot1.className = 'dot-p1';
+                    dot1.style.backgroundColor = habitosDia[0].color || '#4da6ff';
+                    dot1.title = `#1 ${habitosDia[0].nombre}`;
+                    tdP1.appendChild(dot1);
+                }
+                p1Row.appendChild(tdP1);
+
+                const tdSub = document.createElement('td');
+                if (habitosDia.length >= 2) {
+                    const stack = document.createElement('div');
+                    stack.className = 'dots-stack';
+                    const siguientes = habitosDia.slice(1, 4);
+                    siguientes.forEach((h, idx) => {
+                        const dot = document.createElement('span');
+                        dot.className = 'dot-sub';
+                        dot.style.backgroundColor = h.color || '#4da6ff';
+                        dot.style.zIndex = String(10 - idx);
+                        dot.title = `#${idx + 2} ${h.nombre}`;
+                        stack.appendChild(dot);
+                    });
+                    tdSub.appendChild(stack);
+                }
+                subRow.appendChild(tdSub);
+            });
+        }
+
+        function renderHabitos() {
+            const list = document.getElementById('habits-list');
+            list.innerHTML = '';
+
+            if (state.habits.length === 0) {
+                list.innerHTML = '<div class="empty-msg">Sin hábitos todavía. Añade uno eligiendo su día, color y nivel de dificultad.</div>';
+                return;
+            }
+
+            const hoyKey = obtenerDiaHoyKey();
+
+            DIAS_SEMANA.forEach(d => {
+                const habitosDia = state.habits.filter(h => h.dia === d.key);
+                if (habitosDia.length === 0) return;
+
+                const secTitle = document.createElement('div');
+                secTitle.className = 'day-section-title' + (d.key === hoyKey ? ' today-title' : '');
+                secTitle.textContent = d.key === hoyKey ? `${d.label} · Hoy` : d.label;
+                list.appendChild(secTitle);
+
+                habitosDia.forEach((h, i) => {
+                    const item = document.createElement('div');
+                    item.className = 'habit-item';
+                    item.style.setProperty('--habit-color', h.color || '#4da6ff');
+
+                    const top = document.createElement('div');
+                    top.innerHTML = `
+                        <div class="habit-name">#${i + 1} · ${escapeHtml(h.nombre)}</div>
+                        <div class="habit-meta">${formatCore(h.dificultad)} CORE</div>
+                    `;
+
+                    const actions = document.createElement('div');
+                    actions.className = 'habit-actions';
+
+                    const btnPlus = document.createElement('button');
+                    btnPlus.className = 'btn-plus';
+                    btnPlus.textContent = '+';
+                    btnPlus.title = `Cumplido (+${formatCore(h.dificultad)} CORE)`;
+                    btnPlus.onclick = () => ajustarHabito(h.id, 1);
+
+                    const btnMinus = document.createElement('button');
+                    btnMinus.className = 'btn-minus';
+                    btnMinus.textContent = '−';
+                    btnMinus.title = `No cumplido (-${formatCore(h.dificultad)} CORE)`;
+                    btnMinus.onclick = () => ajustarHabito(h.id, -1);
+
+                    const btnUp = document.createElement('button');
+                    btnUp.className = 'btn-move';
+                    btnUp.textContent = '↑';
+                    btnUp.disabled = i === 0;
+                    btnUp.onclick = () => moverHabitoEnDia(h.id, -1);
+
+                    const btnDown = document.createElement('button');
+                    btnDown.className = 'btn-move';
+                    btnDown.textContent = '↓';
+                    btnDown.disabled = i === habitosDia.length - 1;
+                    btnDown.onclick = () => moverHabitoEnDia(h.id, 1);
+
+                    const btnDel = document.createElement('button');
+                    btnDel.className = 'btn-del';
+                    btnDel.textContent = '✕';
+                    btnDel.onclick = () => borrarHabito(h.id);
+
+                    actions.append(btnPlus, btnMinus, btnUp, btnDown, btnDel);
+                    item.append(top, actions);
+                    list.appendChild(item);
+                });
+            });
+        }
+
+        function renderTareas() {
+            const list = document.getElementById('tasks-list');
+            list.innerHTML = '';
+
+            if (state.tasks.length === 0) {
+                list.innerHTML = '<div class="empty-msg">No hay tareas pendientes.</div>';
+                return;
+            }
+
+            state.tasks.forEach((t, i) => {
+                const diff = Number(t.dificultad) || 1;
+                const item = document.createElement('div');
+                item.className = 'task-item';
+
+                const left = document.createElement('div');
+                left.innerHTML = `
+                    <div class="task-title">${escapeHtml(t.nombre)}</div>
+                    <div class="task-reward">+${formatCore(diff)} CORE al completar</div>
+                `;
+
+                const right = document.createElement('div');
+                right.className = 'habit-actions';
+
+                const btnDone = document.createElement('button');
+                btnDone.className = 'btn-plus';
+                btnDone.textContent = `✓`;
+                btnDone.title = `Completar tarea (+${formatCore(diff)} CORE)`;
+                btnDone.onclick = () => completarTarea(i);
+
+                const btnDel = document.createElement('button');
+                btnDel.className = 'btn-del';
+                btnDel.textContent = '✕';
+                btnDel.onclick = () => borrarTarea(i);
+
+                right.append(btnDone, btnDel);
+                item.append(left, right);
+                list.appendChild(item);
+            });
+        }
+
+        function renderTienda(feedbackMsg) {
+            const maxInput = document.getElementById('max-core-input');
+            if (document.activeElement !== maxInput) {
+                maxInput.value = state.maxCore;
+            }
+            document.getElementById('shop-feedback').textContent = feedbackMsg || '';
+
+            const list = document.getElementById('shop-list');
+            list.innerHTML = '';
+
+            if (state.products.length === 0) {
+                list.innerHTML = '<div class="empty-msg">Tienda vacía. Añade un capricho y su coste en CORE.</div>';
+                return;
+            }
+
+            state.products.forEach((p, i) => {
+                const item = document.createElement('div');
+                item.className = 'shop-item';
+
+                const info = document.createElement('div');
+                info.innerHTML = `
+                    <div class="shop-name">${escapeHtml(p.nombre)}</div>
+                    <div class="shop-price">🪙 ${formatCore(p.coste)} CORE</div>
+                `;
+
+                const right = document.createElement('div');
+                right.className = 'habit-actions';
+
+                const btnBuy = document.createElement('button');
+                btnBuy.className = 'btn-buy';
+                btnBuy.textContent = 'Canjear';
+                btnBuy.disabled = state.coreBalance < p.coste;
+                btnBuy.onclick = () => comprarProducto(i);
+
+                const btnDel = document.createElement('button');
+                btnDel.className = 'btn-del';
+                btnDel.textContent = '✕';
+                btnDel.onclick = () => borrarProducto(i);
+
+                right.append(btnBuy, btnDel);
+                item.append(info, right);
+                list.appendChild(item);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        document.getElementById('habit-day').value = obtenerDiaHoyKey();
+        renderTodo();
     </script>
-    
+
+    <!-- Sincronización opcional en la nube con Supabase -->
+    <script src="supabase.js"></script>
+
     <!-- Scripts de control del dispositivo (Mantener intactos) -->
     <script src="js/hardware.js"></script>
     <script src="js/app.js"></script>
