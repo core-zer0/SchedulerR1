@@ -14,6 +14,8 @@ let cloudHydratedUserId = cargarUsuarioHidratado();
 let cloudTimer = null;
 let cloudBusy = false;
 let cloudPendingPush = false;
+let cloudPullPromise = null;
+let cloudEpoch = 0;
 
 function cargarSesionSupabase() {
     try {
@@ -49,6 +51,14 @@ function guardarUsuarioHidratado(userId) {
     }
 }
 
+function cancelarEscriturasPendientes() {
+    if (cloudTimer) {
+        clearTimeout(cloudTimer);
+        cloudTimer = null;
+    }
+    cloudPendingPush = false;
+}
+
 function guardarSesionSupabase(sesion) {
     const prevId = sbSession?.user?.id || null;
     const nextId = sesion?.user?.id || null;
@@ -61,6 +71,8 @@ function guardarSesionSupabase(sesion) {
     }
 
     if (prevId !== nextId || !nextId) {
+        cloudEpoch += 1;
+        cancelarEscriturasPendientes();
         guardarUsuarioHidratado(null);
     }
 
@@ -71,8 +83,12 @@ function setCloudEnabled(activa) {
     cloudEnabled = Boolean(activa);
     localStorage.setItem(SUPABASE_PREF_KEY, String(cloudEnabled));
     refrescarUIcloud();
-    if (cloudEnabled && sbSession?.access_token) {
-        sincronizarConNube({ forzarLectura: true });
+    if (!cloudEnabled) {
+        cancelarEscriturasPendientes();
+        return;
+    }
+    if (sbSession?.access_token) {
+        cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: false });
     }
 }
 
@@ -130,7 +146,14 @@ function estadoTieneDatos(s) {
 }
 
 function normalizarPayloadRemoto(rawPayload, remotoTs) {
-    const base = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
+    const base = typeof rawPayload === 'string'
+        ? (() => { try { return JSON.parse(rawPayload); } catch { return {}; } })()
+        : (rawPayload && typeof rawPayload === 'object' ? rawPayload : {});
+
+    const baseInicial = typeof estadoInicial !== 'undefined'
+        ? structuredClone(estadoInicial)
+        : { coreBalance: 0, maxCore: 100, habits: [], tasks: [], products: [] };
+
     const habits = Array.isArray(base.habits)
         ? base.habits.map(h => ({
             ...h,
@@ -139,7 +162,7 @@ function normalizarPayloadRemoto(rawPayload, remotoTs) {
         : [];
 
     return {
-        ...structuredClone(estadoInicial),
+        ...baseInicial,
         ...base,
         habits,
         tasks: Array.isArray(base.tasks) ? base.tasks : [],
@@ -199,13 +222,8 @@ async function loginSupabase(usuarioOEmail, password) {
         return false;
     }
 
-    if (cloudTimer) {
-        clearTimeout(cloudTimer);
-        cloudTimer = null;
-    }
-    cloudPendingPush = false;
+    cancelarEscriturasPendientes();
     guardarUsuarioHidratado(null);
-
     setEstadoCloudTexto('☁️ ...');
     setFeedbackCloud('Conectando...');
 
@@ -233,8 +251,8 @@ async function loginSupabase(usuarioOEmail, password) {
             user: data.user
         });
 
-        setFeedbackCloud('Sesión iniciada. Cargando guardado de Supabase...');
-        await sincronizarConNube({ forzarLectura: true, soloLecturaInicial: true });
+        setFeedbackCloud('Sesión iniciada. Cargando guardado desde Supabase...');
+        await cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: false });
         return true;
     } catch {
         setEstadoCloudTexto('☁️ Local');
@@ -244,11 +262,8 @@ async function loginSupabase(usuarioOEmail, password) {
 }
 
 function logoutSupabase() {
-    if (cloudTimer) {
-        clearTimeout(cloudTimer);
-        cloudTimer = null;
-    }
-    cloudPendingPush = false;
+    cloudEpoch += 1;
+    cancelarEscriturasPendientes();
     guardarUsuarioHidratado(null);
     guardarSesionSupabase(null);
     setFeedbackCloud('Sesión cerrada. Guardado local activo.');
@@ -273,10 +288,8 @@ async function descargarEstadoRemoto(token, userId) {
 }
 
 async function subirEstadoLocal(token, userId) {
-    // Barrera dura: jamás escribir si este usuario aún no ha completado su lectura inicial
-    if (cloudHydratedUserId !== userId) {
-        return;
-    }
+    if (cloudPullPromise) return;
+    if (cloudHydratedUserId !== userId) return;
 
     const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/user_core_state?on_conflict=user_id`;
     const payloadLimpio = structuredClone(state);
@@ -306,27 +319,106 @@ function aplicarEstadoRemoto(remoto) {
     const remotoTs = Number(remoto.updated_at) || 0;
     const fusionado = normalizarPayloadRemoto(remoto.payload, remotoTs);
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(fusionado));
-    state = cargarEstado();
+    if (typeof STORAGE_KEY !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(fusionado));
+    }
+    state = typeof cargarEstado === 'function' ? cargarEstado() : fusionado;
     if (typeof ultimoCoreMostrado !== 'undefined') {
         ultimoCoreMostrado = state.coreBalance;
     }
-    renderTodo('Datos cargados desde la nube.');
+    if (typeof renderTodo === 'function') {
+        renderTodo('Datos cargados desde Supabase.');
+    }
+    cancelarEscriturasPendientes();
 }
 
-async function sincronizarConNube(opciones = {}) {
-    const { forzarLectura = false, soloLecturaInicial = false } = opciones;
+async function cargarSoloDesdeSupabase(opciones = {}) {
+    const { permitirSubidaSiNoExiste = false } = opciones;
+    const epochActual = cloudEpoch;
 
     if (!cloudEnabled) {
         refrescarUIcloud();
-        return;
+        return null;
     }
 
     const token = await obtenerTokenValido();
     const userId = sbSession?.user?.id;
     if (!token || !userId) {
         refrescarUIcloud();
+        return null;
+    }
+
+    if (cloudPullPromise) {
+        return cloudPullPromise;
+    }
+
+    cancelarEscriturasPendientes();
+    setEstadoCloudTexto('☁️ ...');
+
+    cloudPullPromise = (async () => {
+        if (!navigator.onLine) {
+            setEstadoCloudTexto('☁️ Offline');
+            setFeedbackCloud('Sin conexión. No se puede leer ni sobrescribir Supabase.');
+            return null;
+        }
+
+        cloudBusy = true;
+        try {
+            const remoto = await descargarEstadoRemoto(token, userId);
+            if (epochActual !== cloudEpoch) return null;
+
+            if (remoto && remoto.payload !== undefined && remoto.payload !== null) {
+                aplicarEstadoRemoto(remoto);
+                guardarUsuarioHidratado(userId);
+                setFeedbackCloud('Cargado desde Supabase.');
+                setEstadoCloudTexto('☁️ OK');
+                return remoto;
+            }
+
+            // Solo si la tabla no tiene fila para este usuario, marcamos hidratado
+            guardarUsuarioHidratado(userId);
+
+            if (permitirSubidaSiNoExiste && estadoTieneDatos(state)) {
+                await subirEstadoLocal(token, userId);
+                setFeedbackCloud('Fila inicial creada en Supabase.');
+            } else {
+                setFeedbackCloud('Cuenta sin guardado previo en Supabase.');
+            }
+            setEstadoCloudTexto('☁️ OK');
+            return null;
+        } catch (err) {
+            console.error('[SchedulerR1 Cloud]', err);
+            setEstadoCloudTexto('☁️ Error');
+            setFeedbackCloud('Error al leer Supabase. No se ha sobrescrito la nube.', true);
+            return null;
+        } finally {
+            cloudBusy = false;
+            cancelarEscriturasPendientes();
+            cloudPullPromise = null;
+        }
+    })();
+
+    return cloudPullPromise;
+}
+
+async function sincronizarConNube(opciones = {}) {
+    const { forzarLectura = false, soloLecturaInicial = false } = opciones;
+    const userId = sbSession?.user?.id;
+
+    if (!cloudEnabled || !sbSession?.access_token || !userId) {
+        refrescarUIcloud();
         return;
+    }
+
+    if (cloudPullPromise) {
+        await cloudPullPromise;
+        if (soloLecturaInicial) return;
+    }
+
+    // Regla estricta: si aún no está hidratado o se pide lectura, jamás escribir antes de leer
+    if (cloudHydratedUserId !== userId || forzarLectura || soloLecturaInicial) {
+        await cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: !soloLecturaInicial });
+        if (soloLecturaInicial) return;
     }
 
     if (!navigator.onLine) {
@@ -344,34 +436,7 @@ async function sincronizarConNube(opciones = {}) {
     setEstadoCloudTexto('☁️ Sync...');
 
     try {
-        const yaHidratado = cloudHydratedUserId === userId;
-
-        // 1. Siempre leer primero si no se ha hidratado este usuario o si se fuerza lectura
-        if (!yaHidratado || forzarLectura || soloLecturaInicial) {
-            const remoto = await descargarEstadoRemoto(token, userId);
-
-            if (remoto && remoto.payload) {
-                aplicarEstadoRemoto(remoto);
-                guardarUsuarioHidratado(userId);
-                setFeedbackCloud('Cargado desde la nube.');
-                setEstadoCloudTexto('☁️ OK');
-                return;
-            }
-
-            // No existe fila en Supabase para este usuario: marcamos hidratado
-            guardarUsuarioHidratado(userId);
-
-            if (estadoTieneDatos(state)) {
-                await subirEstadoLocal(token, userId);
-                setFeedbackCloud('Fila inicial creada en Supabase.');
-            } else {
-                setFeedbackCloud('Cuenta sin datos previos en Supabase.');
-            }
-            setEstadoCloudTexto('☁️ OK');
-            return;
-        }
-
-        // 2. Ya hidratado: comparar marcas de tiempo con cuidado
+        const token = await obtenerTokenValido();
         const remoto = await descargarEstadoRemoto(token, userId);
         const localTs = Number(state.updatedAt) || 0;
         const remotoTs = remoto ? Number(remoto.updated_at) || 0 : 0;
@@ -393,13 +458,9 @@ async function sincronizarConNube(opciones = {}) {
         setFeedbackCloud('Revisa las credenciales, la base de datos y RLS.', true);
     } finally {
         cloudBusy = false;
-        if (cloudPendingPush) {
+        if (cloudPendingPush && cloudHydratedUserId === userId && !cloudPullPromise) {
             cloudPendingPush = false;
-            if (cloudHydratedUserId === userId) {
-                programarGuardadoNube();
-            } else {
-                sincronizarConNube({ forzarLectura: true });
-            }
+            programarGuardadoNube();
         }
     }
 }
@@ -408,25 +469,25 @@ function programarGuardadoNube() {
     const userId = sbSession?.user?.id;
     if (!cloudEnabled || !sbSession?.access_token || !userId) return;
 
-    // Nunca programar ni ejecutar un push antes de cargar lo que hay en Supabase
-    if (cloudHydratedUserId !== userId) {
-        sincronizarConNube({ forzarLectura: true, soloLecturaInicial: true });
+    // Bloqueo total mientras se lee o antes de haber cargado Supabase para este usuario
+    if (cloudPullPromise || cloudHydratedUserId !== userId) {
         return;
     }
 
     if (cloudTimer) clearTimeout(cloudTimer);
     setEstadoCloudTexto('☁️ ...');
 
+    const epochProgramado = cloudEpoch;
     cloudTimer = setTimeout(async () => {
+        if (epochProgramado !== cloudEpoch) return;
+        if (cloudPullPromise || cloudHydratedUserId !== sbSession?.user?.id) return;
+
         if (!navigator.onLine) {
             setEstadoCloudTexto('☁️ Offline');
             return;
         }
         if (cloudBusy) {
             cloudPendingPush = true;
-            return;
-        }
-        if (cloudHydratedUserId !== sbSession?.user?.id) {
             return;
         }
 
@@ -442,7 +503,7 @@ function programarGuardadoNube() {
             setFeedbackCloud('Error al subir cambios a Supabase.', true);
         } finally {
             cloudBusy = false;
-            if (cloudPendingPush) {
+            if (cloudPendingPush && cloudHydratedUserId === sbSession?.user?.id && !cloudPullPromise) {
                 cloudPendingPush = false;
                 programarGuardadoNube();
             }
@@ -452,19 +513,19 @@ function programarGuardadoNube() {
 
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && cloudEnabled && sbSession?.access_token) {
-        sincronizarConNube();
+        cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: false });
     }
 });
 
 window.addEventListener('online', () => {
     if (cloudEnabled && sbSession?.access_token) {
-        sincronizarConNube();
+        cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: false });
     }
 });
 
 window.addEventListener('DOMContentLoaded', () => {
     refrescarUIcloud();
     if (cloudEnabled && sbSession?.access_token) {
-        sincronizarConNube({ forzarLectura: true, soloLecturaInicial: true });
+        cargarSoloDesdeSupabase({ permitirSubidaSiNoExiste: false });
     }
 });
