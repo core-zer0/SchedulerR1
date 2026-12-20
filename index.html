@@ -580,6 +580,52 @@
             display: block;
         }
 
+        .byok-guide-box {
+            margin-top: 4px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(14, 16, 22, 0.72);
+            border: 1px solid var(--border);
+            font-size: 0.76rem;
+            line-height: 1.4;
+            color: var(--muted);
+        }
+
+        .byok-guide-summary {
+            cursor: pointer;
+            color: var(--accent);
+            font-weight: 700;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .byok-guide-summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .byok-guide-steps {
+            margin-top: 7px;
+            padding-left: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            color: var(--text);
+        }
+
+        .byok-guide-steps a {
+            color: var(--accent);
+            text-decoration: underline;
+        }
+
+        .byok-guide-note {
+            margin-top: 6px;
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+
         .view {
             display: none;
         }
@@ -935,36 +981,45 @@
             background: rgba(245, 185, 66, 0.24);
         }
 
-        /* --- TRIÁNGULOS DE HITOS (HEADER Y CALENDARIO) --- */
+        /* --- TRIÁNGULOS DE HITOS (DISPOSICIÓN TRIFUERZA) --- */
         .tri-stack {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            vertical-align: middle;
+            line-height: 0;
+        }
+
+        .tri-row {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 2px;
-            vertical-align: middle;
+            gap: 1px;
         }
 
         .tri-marker {
             display: inline-block;
             width: 0;
             height: 0;
-            border-left: 5px solid transparent;
-            border-right: 5px solid transparent;
-            border-bottom: 9px solid var(--tri-color, #f5b942);
-            filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.65));
+            border-left: 4.5px solid transparent;
+            border-right: 4.5px solid transparent;
+            border-bottom: 7.5px solid var(--tri-color, #f5b942);
+            filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
         }
 
         .tri-marker--sm {
-            border-left-width: 4px;
-            border-right-width: 4px;
-            border-bottom-width: 7px;
+            border-left-width: 3.5px;
+            border-right-width: 3.5px;
+            border-bottom-width: 6px;
         }
 
         .dots-cell-wrap {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 5px;
             flex-wrap: nowrap;
         }
 
@@ -1153,7 +1208,7 @@
                         <span class="hud-bubble-val" id="hud-hp-val">0%</span>
                     </button>
 
-                    <button type="button" class="hud-bubble-wrap" onclick="mostrarInfoBurbuja('mp')" title="Estado anímico / Maná ">
+                    <button type="button" class="hud-bubble-wrap" onclick="mostrarInfoBurbuja('mp')" title="Estado anímico ">
                         <div class="hud-bubble">
                             <div class="hud-bubble-fill mp" id="hud-mp-fill"></div>
                             <span class="hud-bubble-icon">✦</span>
@@ -1162,7 +1217,7 @@
                         <span class="hud-bubble-val" id="hud-mp-val">70%</span>
                     </button>
 
-                    <button type="button" class="hud-bubble-wrap" onclick="setGuideStage(false); cambiarTab('shop');" title="Progreso CORE hacia meta">
+                    <button type="button" class="hud-bubble-wrap" onclick="setGuideStage(false); cambiarTab('shop');" title=" Bolsa de monedas ">
                         <div class="hud-bubble">
                             <div class="hud-bubble-fill core" id="hud-core-fill"></div>
                             <span class="hud-bubble-icon">🪙</span>
@@ -1180,17 +1235,27 @@
                             <input type="password" id="gemini-key-input" class="grow" placeholder="Gemini API Key (solo en este dispositivo)" autocomplete="off">
                             <button type="button" class="btn-primary" onclick="guardarGeminiConfig()">Guardar</button>
                         </div>
-                        <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--muted); cursor:pointer;">
-                            <input type="checkbox" id="gemini-auto-check" onchange="guardarGeminiConfig()">
-                            Pregunta automática al entrar (máx. 1 vez cada 6 h)
-                        </label>
+
+                        <details class="byok-guide-box">
+                            <summary class="byok-guide-summary">
+                                <span>🔑 ¿Cómo conseguir tu Gemini API Key gratis?</span>
+                                <span>▾</span>
+                            </summary>
+                            <ol class="byok-guide-steps">
+                                <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> e inicia sesión con tu cuenta de Google.</li>
+                                <li>Pulsa <strong>«Crear clave de API»</strong> (<em>Create API key</em>) y cópiala.</li>
+                                <li>Pégala en el cuadro de arriba y pulsa <strong>Guardar</strong>.</li>
+                            </ol>
+                            <div class="byok-guide-note">
+                                Tiene capa gratuita sin tarjeta. Tu clave se guarda únicamente en este dispositivo y nunca se envía a servidores propios.
+                            </div>
+                        </details>
                     </div>
                 </div>
 
                 <!-- TIRADOR / BOTÓN PARA DESLIZAR HACIA ABAJO -->
                 <button type="button" class="guide-pull-handle" id="guide-slide-down-btn" onclick="setGuideStage(false)" title="Desliza o pulsa para bajar a la app">
-                    <span>⌄</span>
-                    <span>Deslizar hacia abajo · Ver hábitos</span>
+                    <span>🔽 Ver hábitos</span>
                 </button>
             </section>
         </div>
@@ -1199,7 +1264,7 @@
         <div class="app-workspace is-hidden" id="app-workspace">
             <!-- SALDO CORE + BOTÓN GUÍA + BOTÓN CLOUD -->
             <div class="core-strip" id="core-strip">
-                <button type="button" class="btn-cloud-pill" onclick="setGuideStage(true)" title="Mostrar avatar guía">⌃ Guía</button>
+                <button type="button" class="btn-cloud-pill" onclick="setGuideStage(true)" title="Mostrar avatar guía">🔼 Guía</button>
                 <button type="button" class="core-strip-btn" id="core-display" onclick="abrirTienda()" title="Abrir tienda de recompensas">🪙 0 / 250</button>
                 <button type="button" class="btn-cloud-pill" id="cloud-btn-label" onclick="toggleCloudDrawer()" title="Sincronización opcional en la nube">☁️ Local</button>
             </div>
@@ -1662,6 +1727,14 @@
             return Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
         }
 
+        function sincronizarGuiaTrasCambio() {
+            if (typeof geminiCurrentMp !== 'undefined') {
+                geminiCurrentMp = state.guideMp;
+            }
+            guardarLocalSolo();
+            actualizarBurbujasHUD();
+        }
+
         function aplicarEfectoHabitoEnGuia(signo) {
             recargarManaDiarioSiCorresponde();
 
@@ -1672,11 +1745,14 @@
                 state.guideHp = clampPct((state.guideHp ?? 100) - 10);
             }
 
-            if (typeof geminiCurrentMp !== 'undefined') {
-                geminiCurrentMp = state.guideMp;
-            }
-            guardarLocalSolo();
-            actualizarBurbujasHUD();
+            sincronizarGuiaTrasCambio();
+        }
+
+        function aplicarEfectoTareaEnGuia(deltaMp = 4) {
+            recargarManaDiarioSiCorresponde();
+            state.guideMp = clampPct((state.guideMp ?? 100) + deltaMp);
+
+            sincronizarGuiaTrasCambio();
         }
 
         function formatCore(num) {
@@ -1837,6 +1913,16 @@
             if (typeof registrarPulsoActividad === 'function') {
                 registrarPulsoActividad(signo > 0 ? 'habito_ok' : 'habito_fallo', habito.nombre);
             }
+            const logPrevio = Array.isArray(habito.guideLog) ? habito.guideLog : [];
+            habito.guideLog = [
+                ...logPrevio,
+                {
+                    delta: signo,
+                    date: obtenerFechaLocalKey(),
+                    at: new Date().toISOString().slice(11, 16)
+                }
+            ].slice(-5);
+
             const delta = (Number(habito.dificultad) || 1) * signo;
             const saldoAnterior = state.coreBalance;
             state.coreBalance = clampCore(state.coreBalance + delta);
@@ -1904,6 +1990,7 @@
             const saldoAnterior = state.coreBalance;
             state.coreBalance = clampCore(state.coreBalance + recompensa);
             state.localCoreDelta = (Number(state.localCoreDelta) || 0) + (state.coreBalance - saldoAnterior);
+            aplicarEfectoTareaEnGuia(4);
             guardarEstado();
         }
 
@@ -2039,9 +2126,15 @@
             if (!Array.isArray(colors) || colors.length === 0) return '';
             const cls = small ? 'tri-marker tri-marker--sm' : 'tri-marker';
             const top3 = colors.slice(0, 3);
-            return `<span class="tri-stack">${
-                top3.map(c => `<span class="${cls}" style="--tri-color:${escapeHtml(c || '#f5b942')}"></span>`).join('')
-            }</span>`;
+            const tri = (c) => `<span class="${cls}" style="--tri-color:${escapeHtml(c || '#f5b942')}"></span>`;
+
+            if (top3.length === 1) {
+                return `<span class="tri-stack"><span class="tri-row">${tri(top3[0])}</span></span>`;
+            }
+            if (top3.length === 2) {
+                return `<span class="tri-stack"><span class="tri-row">${tri(top3[0])}</span><span class="tri-row">${tri(top3[1])}</span></span>`;
+            }
+            return `<span class="tri-stack"><span class="tri-row">${tri(top3[0])}</span><span class="tri-row">${tri(top3[1])}${tri(top3[2])}</span></span>`;
         }
 
         function cambiarMesCalendario(delta) {
