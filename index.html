@@ -34,10 +34,6 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        html {
-            scroll-behavior: smooth;
-        }
-
         body {
             background-color: var(--bg-main);
             background-image:
@@ -49,6 +45,7 @@
             padding-bottom: 64px;
             font-size: 14px;
             min-height: 100vh;
+            overflow-x: hidden;
         }
 
         .container {
@@ -79,6 +76,50 @@
             }
         }
 
+        @keyframes stageEnterFromBottom {
+            from {
+                opacity: 0;
+                transform: translateY(24px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes stageEnterFromTop {
+            from {
+                opacity: 0;
+                transform: translateY(-24px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes stageExitUp {
+            from {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateY(-22px);
+            }
+        }
+
+        @keyframes stageExitDown {
+            from {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateY(22px);
+            }
+        }
+
         @keyframes corePop {
             0% { transform: scale(1); }
             45% { transform: scale(1.05); }
@@ -87,6 +128,24 @@
 
         .core-pop {
             animation: corePop 0.28s var(--ease-apple);
+        }
+
+        .stage-enter-down {
+            animation: stageEnterFromBottom 0.34s var(--ease-apple) both;
+        }
+
+        .stage-enter-up {
+            animation: stageEnterFromTop 0.34s var(--ease-apple) both;
+        }
+
+        .stage-exit-up {
+            animation: stageExitUp 0.22s var(--ease-apple) both;
+            pointer-events: none;
+        }
+
+        .stage-exit-down {
+            animation: stageExitDown 0.22s var(--ease-apple) both;
+            pointer-events: none;
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -109,6 +168,7 @@
             top: 6px;
             z-index: 20;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            touch-action: pan-y;
         }
 
         .week-table {
@@ -182,6 +242,60 @@
             margin-left: 0;
         }
 
+        /* --- MODO STAGE DEL GUÍA AL CARGAR --- */
+        .guide-stage-wrap {
+            margin-bottom: 10px;
+            touch-action: pan-y;
+        }
+
+        .app-workspace {
+            touch-action: pan-y;
+        }
+
+        .guide-stage-wrap.is-hidden,
+        .app-workspace.is-hidden {
+            display: none;
+        }
+
+        .guide-card--hero {
+            padding: 14px;
+            border-radius: 18px;
+            margin-bottom: 0;
+        }
+
+        .guide-card--hero .guide-sprite-frame {
+            width: 96px;
+            height: 96px;
+            min-width: 96px;
+            border-radius: 18px;
+        }
+
+        .guide-pull-handle {
+            width: 100%;
+            margin-top: 10px;
+            padding: 8px 12px;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.78rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            touch-action: none;
+        }
+
+        .guide-pull-handle--up {
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+
+        .guide-pull-handle:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.09);
+        }
+
         /* --- BARRA SALDO CORE + BOTÓN CLOUD --- */
         .core-strip {
             display: flex;
@@ -197,7 +311,7 @@
             margin-bottom: 8px;
             font-size: 0.84rem;
             position: sticky;
-            top: 98px;
+            top: 100px;
             z-index: 19;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
             transition: border-color 0.25s var(--ease-apple);
@@ -238,7 +352,7 @@
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 4px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             background: rgba(20, 22, 27, 0.75);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
@@ -268,6 +382,202 @@
             color: #ffffff;
             border-color: var(--border);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        /* --- VENTANA AVATAR GUÍA HUD --- */
+        .guide-card {
+            background: var(--bg-glass);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--border-bright);
+            border-radius: 14px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .guide-top {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .guide-sprite-frame {
+            --guide-color: #4da6ff;
+            width: 66px;
+            height: 66px;
+            min-width: 66px;
+            border-radius: 14px;
+            background: rgba(14, 16, 22, 0.92);
+            border: 1.5px solid var(--guide-color);
+            box-shadow: 0 0 14px color-mix(in srgb, var(--guide-color) 28%, transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: border-color 0.25s var(--ease-apple), box-shadow 0.25s var(--ease-apple);
+        }
+
+        .guide-sprite-sheet {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            background-repeat: no-repeat;
+        }
+
+        .guide-fallback-face {
+            color: var(--guide-color);
+            font-weight: 700;
+            text-align: center;
+            line-height: 1.1;
+            user-select: none;
+        }
+
+        .guide-fallback-eyes {
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+        }
+
+        .guide-fallback-mouth {
+            font-size: 0.85rem;
+            margin-top: 3px;
+        }
+
+        .guide-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .guide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .guide-mood {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .guide-speech {
+            font-size: 0.83rem;
+            line-height: 1.35;
+            color: var(--text);
+        }
+
+        /* --- 3 BURBUJAS ESTILO VIDEOJUEGO --- */
+        .hud-bubbles {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px solid var(--border);
+        }
+
+        .hud-bubble-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            background: transparent;
+            padding: 2px 4px;
+        }
+
+        .hud-bubble {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(14, 16, 22, 0.9);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-bubble-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 0%;
+            transition: height 0.35s var(--ease-apple);
+            opacity: 0.78;
+        }
+
+        .hud-bubble-fill.hp   { background: #30d158; }
+        .hud-bubble-fill.mp   { background: #32ade6; }
+        .hud-bubble-fill.core { background: #f5b942; }
+
+        .hud-bubble-icon {
+            position: relative;
+            z-index: 2;
+            font-size: 0.85rem;
+            line-height: 1;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+        }
+
+        .hud-bubble-label {
+            font-size: 0.66rem;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .hud-bubble-val {
+            font-size: 0.68rem;
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        /* --- SLIDER DINÁMICO DE RESPUESTAS --- */
+        .guide-slider {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            margin-top: 7px;
+            padding-bottom: 3px;
+            scrollbar-width: none;
+        }
+
+        .guide-slider::-webkit-scrollbar {
+            display: none;
+        }
+
+        .guide-option-chip {
+            flex: 0 0 auto;
+            scroll-snap-align: start;
+            background: rgba(44, 47, 56, 0.82);
+            color: var(--text);
+            border: 1px solid var(--border-bright);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            white-space: nowrap;
+        }
+
+        .guide-option-chip:hover {
+            background: var(--accent-soft);
+            border-color: rgba(245, 185, 66, 0.45);
+            color: var(--accent);
+        }
+
+        .guide-settings {
+            display: none;
+            margin-top: 9px;
+            padding-top: 9px;
+            border-top: 1px solid var(--border);
+        }
+
+        .guide-settings.open {
+            display: block;
         }
 
         .view {
@@ -342,33 +652,54 @@
             cursor: pointer;
         }
 
-        .diff-slider {
-            display: inline-flex;
+        /* --- BOTONERA DE DÍAS (L/M/M/J/V/S/D) Y INPUT MANUAL DE MONEDAS --- */
+        .day-picker {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            width: 100%;
+        }
+
+        .day-pill {
             background: rgba(14, 15, 19, 0.75);
             border: 1px solid var(--border);
-            border-radius: 9px;
-            padding: 2px;
-            gap: 2px;
-        }
-
-        .diff-opt {
-            background: transparent;
             color: var(--muted);
-            padding: 6px 9px;
-            font-size: 0.8rem;
-            border-radius: 7px;
-            font-weight: 600;
-            transition: background-color 0.2s var(--ease-apple), color 0.2s var(--ease-apple), transform 0.14s var(--ease-apple);
+            padding: 7px 0;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-align: center;
         }
 
-        .diff-opt:active {
-            transform: scale(0.95);
-        }
-
-        .diff-opt.active {
+        .day-pill.active {
             background: var(--accent-soft);
+            border-color: rgba(245, 185, 66, 0.55);
             color: var(--accent);
-            border: 1px solid rgba(245, 185, 66, 0.35);
+        }
+
+        .coin-input-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 0 9px;
+            height: 36px;
+        }
+
+        .coin-input-wrap input {
+            background: transparent;
+            border: none;
+            padding: 0;
+            width: 68px;
+            height: 100%;
+            font-size: 0.9rem;
+        }
+
+        .coin-input-wrap input:focus {
+            outline: none;
+            background: transparent;
         }
 
         button {
@@ -584,6 +915,192 @@
             padding: 16px 8px;
         }
 
+
+        /* --- BOTÓN MONEDAS EN HEADER (ACCESO A TIENDA) --- */
+        .core-strip-btn {
+            background: rgba(245, 185, 66, 0.14);
+            color: var(--accent);
+            border: 1px solid rgba(245, 185, 66, 0.42);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .core-strip-btn:hover {
+            background: rgba(245, 185, 66, 0.24);
+        }
+
+        /* --- TRIÁNGULOS DE HITOS (HEADER Y CALENDARIO) --- */
+        .tri-stack {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            vertical-align: middle;
+        }
+
+        .tri-marker {
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-bottom: 9px solid var(--tri-color, #f5b942);
+            filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.65));
+        }
+
+        .tri-marker--sm {
+            border-left-width: 4px;
+            border-right-width: 4px;
+            border-bottom-width: 7px;
+        }
+
+        .dots-cell-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            flex-wrap: nowrap;
+        }
+
+        /* --- CALENDARIO COMPACTO DE HITOS --- */
+        .cal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .cal-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text);
+            text-transform: capitalize;
+        }
+
+        .cal-nav-btn {
+            background: var(--bg-input);
+            color: var(--text);
+            border: 1px solid var(--border-bright);
+            width: 32px;
+            height: 30px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+            text-align: center;
+        }
+
+        .cal-dow {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--muted);
+            padding-bottom: 4px;
+        }
+
+        .cal-day {
+            min-height: 38px;
+            border-radius: 8px;
+            background: rgba(14, 15, 19, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 3px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            color: var(--text);
+            font-size: 0.74rem;
+        }
+
+        .cal-day.is-other {
+            opacity: 0.35;
+        }
+
+        .cal-day.is-today {
+            border-color: var(--accent);
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .cal-day.is-selected {
+            background: var(--accent-soft);
+            border-color: rgba(245, 185, 66, 0.65);
+        }
+
+        .cal-day-tris {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5px;
+            min-height: 8px;
+        }
+
+        /* --- BOTONERA REPETICIÓN DE HITOS --- */
+        .repeat-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            width: 100%;
+        }
+
+        .repeat-pill {
+            background: rgba(14, 15, 19, 0.75);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 7px 6px;
+            border-radius: 8px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .repeat-pill.active {
+            background: var(--accent-soft);
+            border-color: rgba(245, 185, 66, 0.55);
+            color: var(--accent);
+        }
+
+        .milestone-item {
+            background: rgba(24, 26, 32, 0.68);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--ms-color, #f5b942);
+            border-radius: 11px;
+            padding: 9px 10px;
+            margin-bottom: 7px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            animation: itemEnter 0.22s var(--ease-apple);
+        }
+
+        .milestone-title {
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .milestone-meta {
+            font-size: 0.74rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
         .feedback {
             font-size: 0.78rem;
             color: var(--accent);
@@ -594,7 +1111,7 @@
 </head>
 <body>
     <div class="container">
-        <!-- CASILLERO SEMANAL DE HÁBITOS -->
+        <!-- 1. CASILLERO SEMANAL DE HÁBITOS (SIEMPRE ARRIBA) -->
         <header class="week-grid-wrap" aria-label="Resumen semanal de hábitos">
             <table class="week-table">
                 <thead>
@@ -607,121 +1124,261 @@
             </table>
         </header>
 
-        <!-- SALDO CORE + BOTÓN ACCESO CLOUD -->
-        <div class="core-strip" id="core-strip">
-            <span class="core-strip-value" id="core-display">🪙 0 / 100 CORE</span>
-            <button type="button" class="btn-cloud-pill" id="cloud-btn-label" onclick="toggleCloudDrawer()" title="Sincronización opcional en la nube">☁️ Local</button>
-        </div>
-
-        <!-- PANEL DESPLEGABLE DE LOGIN / SINCRONIZACIÓN (OPCIONAL) -->
-        <div class="card cloud-drawer" id="cloud-drawer">
-            <div class="card-title">Sincronización en la nube</div>
-
-            <form id="cloud-login-form" class="form-stack" onsubmit="onCloudLoginSubmit(event)">
-                <div class="form-row">
-                    <input type="text" id="cloud-user-input" class="grow" placeholder="Usuario" autocomplete="username">
-                    <input type="password" id="cloud-pass-input" class="grow" placeholder="Contraseña" autocomplete="current-password">
-                </div>
-                <div class="form-row">
-                    <button type="submit" class="btn-primary">Entrar y sincronizar</button>
-                    <button type="button" class="btn-primary" onclick="toggleCloudDrawer()">Cerrar</button>
-                </div>
-            </form>
-
-            <div id="cloud-active-box" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span id="cloud-user-email" style="font-size:0.8rem; color:var(--ok);"></span>
-                <div class="form-row">
-                    <button type="button" class="btn-primary" id="cloud-toggle-sync-btn" onclick="onToggleCloudSync()">Sync: ON</button>
-                    <button type="button" class="btn-primary" onclick="sincronizarConNube()">Ahora</button>
-                    <button type="button" class="btn-del" style="width:auto; padding:0 9px;" onclick="logoutSupabase()">Salir</button>
-                </div>
-            </div>
-
-            <div class="feedback" id="cloud-feedback">Modo local activo. Inicia sesión solo si quieres sincronizar entre dispositivos.</div>
-        </div>
-
-        <nav class="tabs">
-            <button class="tab-btn active" data-tab="habits" onclick="cambiarTab('habits')">Hábitos</button>
-            <button class="tab-btn" data-tab="tasks" onclick="cambiarTab('tasks')">Tareas</button>
-            <button class="tab-btn" data-tab="shop" onclick="cambiarTab('shop')">Tienda</button>
-        </nav>
-
-        <!-- VISTA 1: HÁBITOS -->
-        <section id="view-habits" class="view active">
-            <div class="card">
-                <div class="card-title">Nuevo hábito (orden de prioridad por día)</div>
-                <div class="form-stack">
-                    <div class="form-row">
-                        <input type="text" id="habit-name" class="grow" placeholder="Ej: Entrenar / Leer 20 min">
-                        <input type="color" id="habit-color" value="#4da6ff" title="Color del hábito">
-                    </div>
-                    <div class="form-row">
-                        <select id="habit-day" onchange="this.dataset.userTouched='1'">
-                            <option value="lunes">Lunes</option>
-                            <option value="martes">Martes</option>
-                            <option value="miercoles">Miércoles</option>
-                            <option value="jueves">Jueves</option>
-                            <option value="viernes">Viernes</option>
-                            <option value="sabado">Sábado</option>
-                            <option value="domingo">Domingo</option>
-                        </select>
-                        <select id="habit-diff">
-                            <option value="0.5">+ 0.5🪙</option>
-                            <option value="1" selected>+ 1🪙</option>
-                            <option value="5">+ 5🪙</option>
-                        </select>
-                        <button class="btn-primary" onclick="crearHabito()">+ Añadir</button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="habits-list"></div>
-        </section>
-
-        <!-- VISTA 2: TAREAS (SIN FECHA NI DÍA) -->
-        <section id="view-tasks" class="view">
-            <div class="card">
-                <div class="card-title">Tareas</div>
-                <div class="form-stack">
-                    <div class="form-row">
-                        <input type="text" id="task-name" class="grow" placeholder="Ej: Revisar DNS / Ordenar mesa">
-                    </div>
-                    <div class="form-row">
-                        <div class="diff-slider" id="task-diff-slider" role="group" aria-label="Dificultad de la tarea">
-                            <button type="button" class="diff-opt" data-val="0.5" onclick="seleccionarDiffTarea(0.5)">+ 0.5🪙</button>
-                            <button type="button" class="diff-opt active" data-val="1" onclick="seleccionarDiffTarea(1)">+ 1🪙</button>
-                            <button type="button" class="diff-opt" data-val="5" onclick="seleccionarDiffTarea(5)">+ 5🪙</button>
+        <!-- 2. STAGE DEL COMPANION GUÍA (VISIBLE AL CARGAR, DESLIZABLE HACIA ABAJO) -->
+        <div class="guide-stage-wrap" id="guide-stage-wrap">
+            <section class="guide-card guide-card--hero" aria-label="Compañero guía">
+                <div class="guide-top">
+                    <div class="guide-sprite-frame" id="guide-sprite-box"></div>
+                    <div class="guide-content">
+                        <div class="guide-header">
+                            <span class="guide-mood" id="guide-mood-badge">En foco</span>
+                            <div class="form-row">
+                                <button type="button" class="btn-cloud-pill" id="gemini-ask-btn" onclick="pedirFeedbackGemini(false)">💬 Charlar</button>
+                                <button type="button" class="btn-cloud-pill" onclick="toggleGeminiSettings()" title="Ajustes IA">⚙️</button>
+                            </div>
                         </div>
-                        <button class="btn-primary" onclick="crearTarea()">+ Añadir</button>
+                        <div class="guide-speech" id="guide-speech-text">Preparando el día...</div>
+                        <div class="guide-slider" id="guide-response-slider" role="region" aria-label="Respuestas rápidas"></div>
                     </div>
                 </div>
-            </div>
 
-            <div id="tasks-list"></div>
-        </section>
+                <!-- 3 BURBUJAS: VIDA (HÁBITOS), MANÁ (ÁNIMO), CORE -->
+                <div class="hud-bubbles">
+                    <button type="button" class="hud-bubble-wrap" onclick="mostrarInfoBurbuja('hp')" title="Salud de hábitos diarios">
+                        <div class="hud-bubble">
+                            <div class="hud-bubble-fill hp" id="hud-hp-fill"></div>
+                            <span class="hud-bubble-icon">♥</span>
+                        </div>
+                        <span class="hud-bubble-label">Vida</span>
+                        <span class="hud-bubble-val" id="hud-hp-val">0%</span>
+                    </button>
 
-        <!-- VISTA 3: TIENDA Y DINERO DESTINADO A RECOMPENSA -->
-        <section id="view-shop" class="view">
-            <div class="card">
-                <div class="card-title">Dinero destinado a recompensas o caprichos (CORE)</div>
-                <div class="form-row">
-                    <input type="number" id="max-core-input" min="0" step="0.5" placeholder="Ej: 500" style="width: 120px;">
-                    <button class="btn-primary" onclick="guardarMaxCore()">Guardar tope</button>
+                    <button type="button" class="hud-bubble-wrap" onclick="mostrarInfoBurbuja('mp')" title="Estado anímico / Maná ">
+                        <div class="hud-bubble">
+                            <div class="hud-bubble-fill mp" id="hud-mp-fill"></div>
+                            <span class="hud-bubble-icon">✦</span>
+                        </div>
+                        <span class="hud-bubble-label">Maná</span>
+                        <span class="hud-bubble-val" id="hud-mp-val">70%</span>
+                    </button>
+
+                    <button type="button" class="hud-bubble-wrap" onclick="setGuideStage(false); cambiarTab('shop');" title="Progreso CORE hacia meta">
+                        <div class="hud-bubble">
+                            <div class="hud-bubble-fill core" id="hud-core-fill"></div>
+                            <span class="hud-bubble-icon">🪙</span>
+                        </div>
+                        <span class="hud-bubble-label">Coins</span>
+                        <span class="hud-bubble-val" id="hud-core-val">0</span>
+                    </button>
                 </div>
-                <div class="feedback" id="shop-feedback"></div>
-            </div>
+                <div class="guide-speech" id="hud-bubble-info" style="display:none; margin-top:8px; padding:7px 10px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border); color:var(--muted); font-size:0.78rem;"></div>
 
-            <div class="card">
-                <div class="card-title">Añadir producto a la tienda</div>
-                <div class="form-row">
-                    <input type="text" id="prod-name" class="grow" placeholder="Ej: Videoconsola">
-                    <input type="number" id="prod-cost" min="0.5" step="0.5" placeholder="CORE" style="width: 95px;">
-                    <button class="btn-primary" onclick="crearProducto()">+ Crear</button>
+                <!-- AJUSTES BYOK -->
+                <div class="guide-settings" id="gemini-settings-box">
+                    <div class="form-stack">
+                        <div class="form-row">
+                            <input type="password" id="gemini-key-input" class="grow" placeholder="Gemini API Key (solo en este dispositivo)" autocomplete="off">
+                            <button type="button" class="btn-primary" onclick="guardarGeminiConfig()">Guardar</button>
+                        </div>
+                        <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--muted); cursor:pointer;">
+                            <input type="checkbox" id="gemini-auto-check" onchange="guardarGeminiConfig()">
+                            Pregunta automática al entrar (máx. 1 vez cada 6 h)
+                        </label>
+                    </div>
                 </div>
+
+                <!-- TIRADOR / BOTÓN PARA DESLIZAR HACIA ABAJO -->
+                <button type="button" class="guide-pull-handle" id="guide-slide-down-btn" onclick="setGuideStage(false)" title="Desliza o pulsa para bajar a la app">
+                    <span>⌄</span>
+                    <span>Deslizar hacia abajo · Ver hábitos</span>
+                </button>
+            </section>
+        </div>
+
+        <!-- 3. INTERFAZ HABITUAL (APARECE AL DESLIZAR HACIA ABAJO) -->
+        <div class="app-workspace is-hidden" id="app-workspace">
+            <!-- SALDO CORE + BOTÓN GUÍA + BOTÓN CLOUD -->
+            <div class="core-strip" id="core-strip">
+                <button type="button" class="btn-cloud-pill" onclick="setGuideStage(true)" title="Mostrar avatar guía">⌃ Guía</button>
+                <button type="button" class="core-strip-btn" id="core-display" onclick="abrirTienda()" title="Abrir tienda de recompensas">🪙 0 / 250</button>
+                <button type="button" class="btn-cloud-pill" id="cloud-btn-label" onclick="toggleCloudDrawer()" title="Sincronización opcional en la nube">☁️ Local</button>
             </div>
 
-            <div id="shop-list"></div>
-        </section>
+            <!-- PANEL DESPLEGABLE DE LOGIN / SINCRONIZACIÓN (OPCIONAL) -->
+            <div class="card cloud-drawer" id="cloud-drawer">
+                <div class="card-title">Sincronización en la nube</div>
+
+                <form id="cloud-login-form" class="form-stack" onsubmit="onCloudLoginSubmit(event)">
+                    <div class="form-row">
+                        <input type="text" id="cloud-user-input" class="grow" placeholder="Usuario" autocomplete="username">
+                        <input type="password" id="cloud-pass-input" class="grow" placeholder="Contraseña" autocomplete="current-password">
+                    </div>
+                    <div class="form-row">
+                        <button type="submit" class="btn-primary">Entrar y sincronizar</button>
+                        <button type="button" class="btn-primary" onclick="toggleCloudDrawer()">Cerrar</button>
+                    </div>
+                </form>
+
+                <div id="cloud-active-box" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span id="cloud-user-email" style="font-size:0.8rem; color:var(--ok);"></span>
+                    <div class="form-row">
+                        <button type="button" class="btn-primary" id="cloud-toggle-sync-btn" onclick="onToggleCloudSync()">Sync: ON</button>
+                        <button type="button" class="btn-primary" onclick="sincronizarConNube({ forzarLectura: true })">Ahora</button>
+                        <button type="button" class="btn-del" style="width:auto; padding:0 9px;" onclick="logoutSupabase()">Salir</button>
+                    </div>
+                </div>
+
+                <div class="feedback" id="cloud-feedback">Modo local activo. Inicia sesión solo si quieres sincronizar entre dispositivos.</div>
+            </div>
+
+            <nav class="tabs">
+                <button class="tab-btn active" data-tab="habits" onclick="cambiarTab('habits')">Hábitos</button>
+                <button class="tab-btn" data-tab="tasks" onclick="cambiarTab('tasks')">Tareas</button>
+                <button class="tab-btn" data-tab="calendar" onclick="cambiarTab('calendar')">Calendario</button>
+            </nav>
+
+            <!-- VISTA 1: HÁBITOS -->
+            <section id="view-habits" class="view active">
+                <div class="card">
+                    <div class="card-title">Nuevo hábito (orden de prioridad por día)</div>
+                    <div class="form-stack">
+                        <div class="form-row">
+                            <input type="text" id="habit-name" class="grow" placeholder="Ej: Entrenar / Leer 20 min">
+                            <input type="color" id="habit-color" value="#4da6ff" title="Color del hábito">
+                        </div>
+                        <div class="day-picker" id="habit-days-picker" role="group" aria-label="Días de la semana">
+                            <button type="button" class="day-pill" data-day="lunes" onclick="toggleDiaHabito(this)">L</button>
+                            <button type="button" class="day-pill" data-day="martes" onclick="toggleDiaHabito(this)">M</button>
+                            <button type="button" class="day-pill" data-day="miercoles" onclick="toggleDiaHabito(this)">M</button>
+                            <button type="button" class="day-pill" data-day="jueves" onclick="toggleDiaHabito(this)">J</button>
+                            <button type="button" class="day-pill" data-day="viernes" onclick="toggleDiaHabito(this)">V</button>
+                            <button type="button" class="day-pill" data-day="sabado" onclick="toggleDiaHabito(this)">S</button>
+                            <button type="button" class="day-pill" data-day="domingo" onclick="toggleDiaHabito(this)">D</button>
+                        </div>
+                        <div class="form-row">
+                            <div class="coin-input-wrap" title="Solo enteros o .5 (media moneda)">
+                                <span>🪙</span>
+                                <input
+                                    type="number"
+                                    id="habit-diff"
+                                    min="0.5"
+                                    step="0.5"
+                                    value="1"
+                                    inputmode="decimal"
+                                    onblur="normalizarInputMonedasHabito(this)"
+                                >
+                            </div>
+                            <button type="button" class="btn-primary" onclick="crearHabito()">+ Añadir</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="habits-list"></div>
+            </section>
+
+            <!-- VISTA 2: TAREAS (SIN FECHA NI DÍA) -->
+            <section id="view-tasks" class="view">
+                <div class="card">
+                    <div class="card-title">Tareas</div>
+                    <div class="form-stack">
+                        <div class="form-row">
+                            <input type="text" id="task-name" class="grow" placeholder="Ej: Revisar DNS / Ordenar mesa">
+                        </div>
+                        <div class="form-row">
+                            <div class="coin-input-wrap" title="Solo enteros o .5 (media moneda)">
+                                <span>🪙</span>
+                                <input
+                                    type="number"
+                                    id="task-diff"
+                                    min="0.5"
+                                    step="0.5"
+                                    value="1"
+                                    inputmode="decimal"
+                                    onblur="normalizarInputMonedasHabito(this)"
+                                >
+                            </div>
+                            <button type="button" class="btn-primary" onclick="crearTarea()">+ Añadir</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tasks-list"></div>
+            </section>
+
+            <!-- VISTA 3: CALENDARIO E HITOS -->
+            <section id="view-calendar" class="view">
+                <div class="card">
+                    <div class="cal-header">
+                        <button type="button" class="cal-nav-btn" onclick="cambiarMesCalendario(-1)" title="Mes anterior">‹</button>
+                        <div class="cal-title" id="cal-month-label">Mes</div>
+                        <button type="button" class="cal-nav-btn" onclick="cambiarMesCalendario(1)" title="Mes siguiente">›</button>
+                    </div>
+                    <div class="cal-grid" id="cal-grid"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Nuevo hito</div>
+                    <div class="form-stack">
+                        <div class="form-row">
+                            <input type="text" id="milestone-name" class="grow" placeholder="Ej: Entrega proyecto / Revisión médica">
+                            <input type="color" id="milestone-color" value="#f5b942" title="Color del hito">
+                        </div>
+                        <div class="form-row">
+                            <input type="date" id="milestone-date" class="grow">
+                            <input type="time" id="milestone-time" value="09:00">
+                        </div>
+                        <div class="repeat-picker" id="milestone-repeat-picker" role="group" aria-label="Repetición del hito">
+                            <button type="button" class="repeat-pill active" data-repeat="none" onclick="seleccionarRepeticionHito('none')">No se repite</button>
+                            <button type="button" class="repeat-pill" data-repeat="weekly" onclick="seleccionarRepeticionHito('weekly')">Cada semana</button>
+                            <button type="button" class="repeat-pill" data-repeat="monthly" onclick="seleccionarRepeticionHito('monthly')">Cada mes</button>
+                        </div>
+                        <div class="form-row">
+                            <div class="coin-input-wrap" title="Solo enteros o .5 (media moneda)">
+                                <span>🪙</span>
+                                <input
+                                    type="number"
+                                    id="milestone-reward"
+                                    min="0.5"
+                                    step="0.5"
+                                    value="1"
+                                    inputmode="decimal"
+                                    onblur="normalizarInputMonedasHabito(this)"
+                                >
+                            </div>
+                            <button type="button" class="btn-primary" onclick="crearHito()">+ Añadir</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="milestones-list"></div>
+            </section>
+
+            <!-- VISTA TIENDA (ACCESIBLE DESDE EL BOTÓN DE MONEDAS O BURBUJA COINS) -->
+            <section id="view-shop" class="view">
+                <div class="card">
+                    <div class="form-row" style="justify-content:space-between; margin-bottom:8px;">
+                        <div class="card-title" style="margin-bottom:0;">Dinero destinado a recompensas o caprichos</div>
+                        <button type="button" class="btn-cloud-pill" onclick="cambiarTab('calendar')">← Calendario</button>
+                    </div>
+                    <div class="form-row">
+                        <input type="number" id="max-core-input" min="0" step="0.5" placeholder="Ej: 500" style="width: 120px;">
+                        <button class="btn-primary" onclick="guardarMaxCore()">Guardar tope</button>
+                    </div>
+                    <div class="feedback" id="shop-feedback"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Añadir producto a la tienda</div>
+                    <div class="form-row">
+                        <input type="text" id="prod-name" class="grow" placeholder="Ej: Videoconsola">
+                        <input type="number" id="prod-cost" min="0.5" step="0.5" placeholder="VALUE" style="width: 95px;">
+                        <button class="btn-primary" onclick="crearProducto()">+ Crear</button>
+                    </div>
+                </div>
+
+                <div id="shop-list"></div>
+            </section>
+        </div>
     </div>
 
     <script>
@@ -744,14 +1401,26 @@
         }
 
         const estadoInicial = {
-            updatedAt: Date.now(),
+            updatedAt: 0,
+            guideHp: 100,
+            guideMp: 70,
             tabActiva: 'habits',
             coreBalance: 0,
-            maxCore: 100,
+            maxCore: 250,
+            localCoreDelta: 0,
             habits: [],
             tasks: [],
-            products: []
+            products: [],
+            milestones: []
         };
+
+        function normalizarHabitos(rawHabits) {
+            if (!Array.isArray(rawHabits)) return [];
+            return rawHabits.map(h => ({
+                ...h,
+                guideLog: Array.isArray(h.guideLog) ? h.guideLog.slice(-5) : []
+            }));
+        }
 
         function cargarEstado() {
             try {
@@ -760,18 +1429,228 @@
                 return {
                     ...structuredClone(estadoInicial),
                     ...raw,
-                    habits: Array.isArray(raw.habits) ? raw.habits : [],
+                    guideHp: clampPct(raw.guideHp ?? estadoInicial.guideHp),
+                    guideMp: clampPct(raw.guideMp ?? estadoInicial.guideMp),
+                    localCoreDelta: Number(raw.localCoreDelta) || 0,
+                    habits: normalizarHabitos(raw.habits),
                     tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
-                    products: Array.isArray(raw.products) ? raw.products : []
+                    products: Array.isArray(raw.products) ? raw.products : [],
+                    milestones: Array.isArray(raw.milestones) ? raw.milestones : []
                 };
             } catch {
                 return structuredClone(estadoInicial);
             }
         }
 
+        const GUIDE_DAY_KEY = 'rabbit_core_guide_day_v1';
+
+        function obtenerFechaLocalKey() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function recargarManaDiarioSiCorresponde() {
+            const hoy = obtenerFechaLocalKey();
+            const ultimoDia = localStorage.getItem(GUIDE_DAY_KEY);
+            if (ultimoDia === hoy) return false;
+
+            localStorage.setItem(GUIDE_DAY_KEY, hoy);
+            state.guideMp = 100;
+            if (typeof geminiCurrentMp !== 'undefined') {
+                geminiCurrentMp = 100;
+            }
+            try {
+                localStorage.removeItem('rabbit_core_gemini_q_lock_v1');
+            } catch {
+                // Ignorar errores de almacenamiento
+            }
+            guardarLocalSolo();
+            return true;
+        }
+        
         let state = cargarEstado();
-        let tareaDiffSeleccionada = 1;
+        recargarManaDiarioSiCorresponde();
         let ultimoCoreMostrado = state.coreBalance;
+        let guideStageOpen = true;
+        let stageTransitioning = false;
+        let ultimoCambioStageAt = 0;
+
+        const STAGE_ANIM_CLASSES = [
+            'stage-enter-down',
+            'stage-enter-up',
+            'stage-exit-up',
+            'stage-exit-down'
+        ];
+
+        function limpiarClasesStage(el) {
+            if (!el) return;
+            el.classList.remove(...STAGE_ANIM_CLASSES);
+        }
+
+        function animarEntrada(el, enterClass) {
+            if (!el) return;
+            limpiarClasesStage(el);
+            el.classList.remove('is-hidden');
+            void el.offsetWidth;
+            el.classList.add(enterClass);
+            const onDone = () => {
+                el.classList.remove(enterClass);
+                el.removeEventListener('animationend', onDone);
+            };
+            el.addEventListener('animationend', onDone);
+            setTimeout(() => el.classList.remove(enterClass), 420);
+        }
+
+        function setGuideStage(abierto, { instant = false } = {}) {
+            const targetOpen = Boolean(abierto);
+            const guideWrap = document.getElementById('guide-stage-wrap');
+            const workspace = document.getElementById('app-workspace');
+            if (!guideWrap || !workspace) return;
+
+            if (instant) {
+                guideStageOpen = targetOpen;
+                stageTransitioning = false;
+                limpiarClasesStage(guideWrap);
+                limpiarClasesStage(workspace);
+                guideWrap.classList.toggle('is-hidden', !guideStageOpen);
+                workspace.classList.toggle('is-hidden', guideStageOpen);
+                window.scrollTo({ top: 0, behavior: 'auto' });
+                return;
+            }
+
+            if (stageTransitioning || guideStageOpen === targetOpen) return;
+
+            stageTransitioning = true;
+            guideStageOpen = targetOpen;
+            ultimoCambioStageAt = Date.now();
+
+            const outgoing = targetOpen ? workspace : guideWrap;
+            const incoming = targetOpen ? guideWrap : workspace;
+            const exitClass = targetOpen ? 'stage-exit-down' : 'stage-exit-up';
+            const enterClass = targetOpen ? 'stage-enter-up' : 'stage-enter-down';
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            let finished = false;
+            const finalizar = () => {
+                if (finished) return;
+                finished = true;
+                limpiarClasesStage(outgoing);
+                outgoing.classList.add('is-hidden');
+                animarEntrada(incoming, enterClass);
+                stageTransitioning = false;
+            };
+
+            limpiarClasesStage(outgoing);
+            outgoing.classList.add(exitClass);
+            outgoing.addEventListener('animationend', finalizar, { once: true });
+            setTimeout(finalizar, 280);
+        }
+
+        (function initGuideSwipe() {
+            const headerEl = document.querySelector('.week-grid-wrap');
+            const guideWrap = document.getElementById('guide-stage-wrap');
+            const workspace = document.getElementById('app-workspace');
+            const downHandle = document.getElementById('guide-slide-down-btn');
+            const upHandle = document.getElementById('guide-slide-up-btn');
+            const WHEEL_TICKS_REQUIRED = 3;
+            const WHEEL_TICK_WINDOW_MS = 900;
+
+            function bindVerticalSwipe(el, threshold, onTrigger) {
+                if (!el) return;
+                let startY = null;
+                let activePointerId = null;
+
+                el.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    const interactive = e.target.closest('button, input, select, textarea, a, .guide-slider');
+                    if (interactive && el !== downHandle && el !== upHandle) return;
+                    startY = e.clientY;
+                    activePointerId = e.pointerId;
+                    if (el === downHandle || el === upHandle) {
+                        el.setPointerCapture?.(e.pointerId);
+                    }
+                });
+
+                el.addEventListener('pointermove', (e) => {
+                    if (startY === null || e.pointerId !== activePointerId) return;
+                    const deltaY = e.clientY - startY;
+                    if (threshold > 0 && deltaY > threshold) {
+                        startY = null;
+                        activePointerId = null;
+                        onTrigger();
+                    } else if (threshold < 0 && deltaY < threshold) {
+                        startY = null;
+                        activePointerId = null;
+                        onTrigger();
+                    }
+                });
+
+                const reset = () => {
+                    startY = null;
+                    activePointerId = null;
+                };
+                el.addEventListener('pointerup', reset);
+                el.addEventListener('pointercancel', reset);
+            }
+
+            bindVerticalSwipe(downHandle, 42, () => setGuideStage(false));
+            bindVerticalSwipe(upHandle, -42, () => setGuideStage(true));
+
+            bindVerticalSwipe(guideWrap, 68, () => {
+                if (guideStageOpen) setGuideStage(false);
+            });
+
+            bindVerticalSwipe(headerEl, 68, () => {
+                if (guideStageOpen) setGuideStage(false);
+            });
+
+            bindVerticalSwipe(workspace, -68, () => {
+                if (!guideStageOpen && window.scrollY <= 8) setGuideStage(true);
+            });
+
+            let wheelTicks = 0;
+            let wheelDir = 0;
+            let lastWheelAt = 0;
+
+            window.addEventListener('wheel', (e) => {
+                if (stageTransitioning || Date.now() - ultimoCambioStageAt < 520) return;
+
+                const scale = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1;
+                const dy = e.deltaY * scale;
+                if (Math.abs(dy) < 12) return;
+
+                const dir = dy > 0 ? 1 : -1;
+                const now = Date.now();
+
+                if (dir !== wheelDir || now - lastWheelAt > WHEEL_TICK_WINDOW_MS) {
+                    wheelTicks = 0;
+                    wheelDir = dir;
+                }
+                lastWheelAt = now;
+
+                if (guideStageOpen && dir === 1) {
+                    wheelTicks += 1;
+                    if (wheelTicks >= WHEEL_TICKS_REQUIRED) {
+                        wheelTicks = 0;
+                        wheelDir = 0;
+                        setGuideStage(false);
+                    }
+                } else if (!guideStageOpen && dir === -1 && window.scrollY <= 4) {
+                    wheelTicks += 1;
+                    if (wheelTicks >= WHEEL_TICKS_REQUIRED) {
+                        wheelTicks = 0;
+                        wheelDir = 0;
+                        setGuideStage(true);
+                    }
+                } else {
+                    wheelTicks = 0;
+                }
+            }, { passive: true });
+        })();
 
         function clampCore(valor) {
             const tope = Math.max(0, Number(state.maxCore) || 0);
@@ -779,14 +1658,62 @@
             return Math.round(limpio * 100) / 100;
         }
 
+        function clampPct(v) {
+            return Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+        }
+
+        function aplicarEfectoHabitoEnGuia(signo) {
+            recargarManaDiarioSiCorresponde();
+
+            if (signo > 0) {
+                state.guideHp = clampPct((state.guideHp ?? 100) + 10);
+                state.guideMp = clampPct((state.guideMp ?? 100) - 8);
+            } else {
+                state.guideHp = clampPct((state.guideHp ?? 100) - 10);
+            }
+
+            if (typeof geminiCurrentMp !== 'undefined') {
+                geminiCurrentMp = state.guideMp;
+            }
+            guardarLocalSolo();
+            actualizarBurbujasHUD();
+        }
+
         function formatCore(num) {
             return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
         }
 
-        function guardarEstado(feedbackMsg = '') {
+        function formatCompactNumber(valor) {
+            const num = Number(valor) || 0;
+            const abs = Math.abs(num);
+            const sign = num < 0 ? '-' : '';
+
+            const trimZero = (n) => {
+                const s = (Math.round(n * 10) / 10).toFixed(1);
+                return s.endsWith('.0') ? s.slice(0, -2) : s;
+            };
+
+            if (abs >= 1_000_000) {
+                return `${sign}${trimZero(abs / 1_000_000)} M`;
+            }
+            if (abs >= 1_000) {
+                return `${sign}${trimZero(abs / 1_000)} k`;
+            }
+            return `${sign}${formatCore(abs)}`;
+        }
+
+        function guardarLocalSolo() {
             state.coreBalance = clampCore(state.coreBalance);
-            state.updatedAt = Date.now();
+            state.guideHp = clampPct(state.guideHp ?? 100);
+            state.guideMp = clampPct(state.guideMp ?? 70);
+            state.localCoreDelta = Number(state.localCoreDelta) || 0;
+            state.habits = normalizarHabitos(state.habits);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function guardarEstado(feedbackMsg = '') {
+            state.updatedAt = Date.now();
+            guardarLocalSolo();
             renderTodo(feedbackMsg);
 
             if (typeof programarGuardadoNube === 'function') {
@@ -796,7 +1723,8 @@
 
         function cambiarTab(tab) {
             state.tabActiva = tab;
-            guardarEstado();
+            guardarLocalSolo();
+            renderTodo();
         }
 
         // --- CONTROLES PANEL CLOUD ---
@@ -824,32 +1752,97 @@
         }
 
         // --- HÁBITOS ---
+        let diasHabitoSeleccionados = new Set([obtenerDiaHoyKey()]);
+        let diasHabitoTocados = false;
+
+        function sincronizarPickerDiasHabito({ forzarHoy = false } = {}) {
+            const picker = document.getElementById('habit-days-picker');
+            if (!picker) return;
+
+            if (forzarHoy && !diasHabitoTocados) {
+                diasHabitoSeleccionados = new Set([obtenerDiaHoyKey()]);
+            }
+
+            picker.querySelectorAll('.day-pill').forEach(btn => {
+                const dia = btn.dataset.day;
+                btn.classList.toggle('active', diasHabitoSeleccionados.has(dia));
+            });
+        }
+
+        function toggleDiaHabito(btn) {
+            const dia = btn?.dataset?.day;
+            if (!dia) return;
+            diasHabitoTocados = true;
+
+            if (diasHabitoSeleccionados.has(dia)) {
+                diasHabitoSeleccionados.delete(dia);
+            } else {
+                diasHabitoSeleccionados.add(dia);
+            }
+            btn.classList.toggle('active', diasHabitoSeleccionados.has(dia));
+        }
+
+        function normalizarValorMonedaMedia(valor, fallback = 1) {
+            const limpia = String(valor ?? '').replace(',', '.').trim();
+            const num = Number(limpia);
+            if (!Number.isFinite(num) || num <= 0) return fallback;
+            return Math.max(0.5, Math.round(num * 2) / 2);
+        }
+
+        function normalizarInputMonedasHabito(input) {
+            if (!input) return;
+            const normalizado = normalizarValorMonedaMedia(input.value, 1);
+            input.value = formatCore(normalizado);
+        }
+
         function crearHabito() {
             const inputNombre = document.getElementById('habit-name');
+            const inputDiff = document.getElementById('habit-diff');
             const nombre = inputNombre.value.trim();
             if (!nombre) return;
 
-            const dia = document.getElementById('habit-day').value || obtenerDiaHoyKey();
-            const dificultad = Number(document.getElementById('habit-diff').value) || 1;
-            const color = document.getElementById('habit-color').value || '#4da6ff';
+            const diasElegidos = DIAS_SEMANA
+                .map(d => d.key)
+                .filter(k => diasHabitoSeleccionados.has(k));
 
-            state.habits.push({
-                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
-                nombre,
-                dia,
-                dificultad,
-                color
+            const diasFinales = diasElegidos.length > 0 ? diasElegidos : [obtenerDiaHoyKey()];
+            const dificultad = normalizarValorMonedaMedia(inputDiff?.value, 1);
+            if (inputDiff) inputDiff.value = formatCore(dificultad);
+
+            const color = document.getElementById('habit-color').value || '#4da6ff';
+            const baseTime = Date.now();
+
+            diasFinales.forEach((dia, idx) => {
+                state.habits.push({
+                    id: crypto.randomUUID ? crypto.randomUUID() : `${baseTime}-${idx}-${Math.random()}`,
+                    nombre,
+                    dia,
+                    dificultad,
+                    color,
+                    guideLog: []
+                });
             });
 
             inputNombre.value = '';
-            guardarEstado();
+            guardarEstado(
+                diasFinales.length > 1
+                    ? `Hábito añadido a ${diasFinales.length} días (+${formatCore(dificultad)}🪙).`
+                    : ''
+            );
         }
 
         function ajustarHabito(id, signo) {
             const habito = state.habits.find(h => h.id === id);
             if (!habito) return;
+            if (typeof registrarPulsoActividad === 'function') {
+                registrarPulsoActividad(signo > 0 ? 'habito_ok' : 'habito_fallo', habito.nombre);
+            }
             const delta = (Number(habito.dificultad) || 1) * signo;
+            const saldoAnterior = state.coreBalance;
             state.coreBalance = clampCore(state.coreBalance + delta);
+            state.localCoreDelta = (Number(state.localCoreDelta) || 0) + (state.coreBalance - saldoAnterior);
+
+            aplicarEfectoHabitoEnGuia(signo);
             guardarEstado();
         }
 
@@ -881,22 +1874,19 @@
         }
 
         // --- TAREAS ---
-        function seleccionarDiffTarea(val) {
-            tareaDiffSeleccionada = Number(val) || 1;
-            document.querySelectorAll('#task-diff-slider .diff-opt').forEach(btn => {
-                btn.classList.toggle('active', Number(btn.dataset.val) === tareaDiffSeleccionada);
-            });
-        }
-
         function crearTarea() {
             const input = document.getElementById('task-name');
+            const inputDiff = document.getElementById('task-diff');
             const nombre = input.value.trim();
             if (!nombre) return;
+
+            const dificultad = normalizarValorMonedaMedia(inputDiff?.value, 1);
+            if (inputDiff) inputDiff.value = formatCore(dificultad);
 
             state.tasks.push({
                 id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
                 nombre,
-                dificultad: tareaDiffSeleccionada
+                dificultad
             });
 
             input.value = '';
@@ -906,9 +1896,14 @@
         function completarTarea(index) {
             const tarea = state.tasks[index];
             if (!tarea) return;
-            const recompensa = Number(tarea.dificultad) || 1;
+            if (typeof registrarPulsoActividad === 'function') {
+                registrarPulsoActividad('tarea_ok', tarea.nombre);
+            }
+            const recompensa = normalizarValorMonedaMedia(tarea.dificultad, 1);
             state.tasks.splice(index, 1);
+            const saldoAnterior = state.coreBalance;
             state.coreBalance = clampCore(state.coreBalance + recompensa);
+            state.localCoreDelta = (Number(state.localCoreDelta) || 0) + (state.coreBalance - saldoAnterior);
             guardarEstado();
         }
 
@@ -948,12 +1943,17 @@
         function comprarProducto(index) {
             const prod = state.products[index];
             if (!prod) return;
+            if (typeof registrarPulsoActividad === 'function') {
+                registrarPulsoActividad('canje', prod.nombre);
+            }
             if (state.coreBalance < prod.coste) {
-                renderTodo('No tienes suficientes CORE para este producto.');
+                renderTodo('No tienes suficientes monedas.');
                 return;
             }
+            const saldoAnterior = state.coreBalance;
             state.maxCore = Math.max(0, Math.round((state.maxCore - prod.coste) * 100) / 100);
             state.coreBalance = clampCore(state.coreBalance - prod.coste);
+            state.localCoreDelta = (Number(state.localCoreDelta) || 0) + (state.coreBalance - saldoAnterior);
             guardarEstado(`Canjeado: ${prod.nombre} (-${formatCore(prod.coste)} CORE)`);
         }
 
@@ -962,13 +1962,282 @@
             guardarEstado('Producto eliminado.');
         }
 
+
+        // --- TIENDA DESDE HEADER ---
+        function abrirTienda() {
+            setGuideStage(false);
+            cambiarTab('shop');
+        }
+
+        // --- CALENDARIO E HITOS ---
+        let calCursor = new Date();
+        calCursor.setDate(1);
+        let fechaSeleccionadaKey = obtenerFechaLocalKey();
+
+        let repeticionHitoSeleccionada = 'none';
+
+        function seleccionarRepeticionHito(modo) {
+            repeticionHitoSeleccionada = ['none', 'weekly', 'monthly'].includes(modo) ? modo : 'none';
+            const picker = document.getElementById('milestone-repeat-picker');
+            if (!picker) return;
+            picker.querySelectorAll('.repeat-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.repeat === repeticionHitoSeleccionada);
+            });
+        }
+
+        function parseFechaKey(key) {
+            const [y, m, d] = String(key || '').split('-').map(Number);
+            if (!y || !m || !d) return null;
+            return new Date(y, m - 1, d);
+        }
+
+        function formatFechaKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function hitoAplicaEnFecha(ms, fechaObj) {
+            if (!ms || !ms.fecha) return false;
+            const base = parseFechaKey(ms.fecha);
+            if (!base) return false;
+
+            const targetKey = formatFechaKey(fechaObj);
+            if (targetKey < ms.fecha) return false;
+
+            const repeat = ms.repeticion || 'none';
+            if (repeat === 'none') {
+                return ms.fecha === targetKey;
+            }
+            if (repeat === 'weekly') {
+                return base.getDay() === fechaObj.getDay();
+            }
+            if (repeat === 'monthly') {
+                return base.getDate() === fechaObj.getDate();
+            }
+            return false;
+        }
+
+        function obtenerHitosEnFecha(fechaObj) {
+            const lista = Array.isArray(state.milestones) ? state.milestones : [];
+            return lista.filter(ms => hitoAplicaEnFecha(ms, fechaObj));
+        }
+
+        function obtenerRangoSemanaActual() {
+            const hoy = new Date();
+            const jsDay = hoy.getDay();
+            const diffToMon = jsDay === 0 ? -6 : 1 - jsDay;
+            const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + diffToMon);
+            return DIAS_SEMANA.map((d, idx) => {
+                const dt = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + idx);
+                return { ...d, date: dt };
+            });
+        }
+
+        function crearTriangulosHtml(colors, small = false) {
+            if (!Array.isArray(colors) || colors.length === 0) return '';
+            const cls = small ? 'tri-marker tri-marker--sm' : 'tri-marker';
+            const top3 = colors.slice(0, 3);
+            return `<span class="tri-stack">${
+                top3.map(c => `<span class="${cls}" style="--tri-color:${escapeHtml(c || '#f5b942')}"></span>`).join('')
+            }</span>`;
+        }
+
+        function cambiarMesCalendario(delta) {
+            calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + delta, 1);
+            renderCalendario();
+        }
+
+        function seleccionarDiaCalendario(key) {
+            fechaSeleccionadaKey = key;
+            const dateInput = document.getElementById('milestone-date');
+            if (dateInput) dateInput.value = key;
+            renderCalendario();
+            renderHitos();
+        }
+
+        function crearHito() {
+            const nameEl = document.getElementById('milestone-name');
+            const dateEl = document.getElementById('milestone-date');
+            const timeEl = document.getElementById('milestone-time');
+            const colorEl = document.getElementById('milestone-color');
+            const rewardEl = document.getElementById('milestone-reward');
+
+            const nombre = nameEl?.value.trim() || '';
+            if (!nombre) return;
+
+            const fecha = dateEl?.value || obtenerFechaLocalKey();
+            const hora = timeEl?.value || '09:00';
+            const color = colorEl?.value || '#f5b942';
+            const repeticion = repeticionHitoSeleccionada || 'none';
+            const recompensa = normalizarValorMonedaMedia(rewardEl?.value, 1);
+            if (rewardEl) rewardEl.value = formatCore(recompensa);
+
+            if (!Array.isArray(state.milestones)) state.milestones = [];
+            state.milestones.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                nombre,
+                fecha,
+                hora,
+                color,
+                repeticion,
+                recompensa
+            });
+
+            fechaSeleccionadaKey = fecha;
+            const parsed = parseFechaKey(fecha);
+            if (parsed) calCursor = new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+
+            nameEl.value = '';
+            guardarEstado('Hito registrado en el calendario.');
+        }
+
+        function completarHito(id) {
+            if (!Array.isArray(state.milestones)) return;
+            const idx = state.milestones.findIndex(m => m.id === id);
+            if (idx === -1) return;
+            const ms = state.milestones[idx];
+            const recompensa = normalizarValorMonedaMedia(ms.recompensa, 1);
+
+            if (typeof registrarPulsoActividad === 'function') {
+                registrarPulsoActividad('tarea_ok', ms.nombre);
+            }
+
+            if ((ms.repeticion || 'none') === 'none') {
+                state.milestones.splice(idx, 1);
+            }
+
+            const saldoAnterior = state.coreBalance;
+            state.coreBalance = clampCore(state.coreBalance + recompensa);
+            state.localCoreDelta = (Number(state.localCoreDelta) || 0) + (state.coreBalance - saldoAnterior);
+            guardarEstado(`Hito completado (+${formatCore(recompensa)}🪙).`);
+        }
+
+        function borrarHito(id) {
+            if (!Array.isArray(state.milestones)) return;
+            state.milestones = state.milestones.filter(m => m.id !== id);
+            guardarEstado('Hito eliminado.');
+        }
+
+        function renderCalendario() {
+            const labelEl = document.getElementById('cal-month-label');
+            const gridEl = document.getElementById('cal-grid');
+            if (!labelEl || !gridEl) return;
+
+            const year = calCursor.getFullYear();
+            const month = calCursor.getMonth();
+            const formatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
+            labelEl.textContent = formatter.format(calCursor);
+
+            const dateInput = document.getElementById('milestone-date');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = fechaSeleccionadaKey || obtenerFechaLocalKey();
+            }
+
+            gridEl.innerHTML = '';
+            ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach(dow => {
+                const h = document.createElement('div');
+                h.className = 'cal-dow';
+                h.textContent = dow;
+                gridEl.appendChild(h);
+            });
+
+            const firstDay = new Date(year, month, 1);
+            const startOffset = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+            const gridStart = new Date(year, month, 1 - startOffset);
+            const hoyKey = obtenerFechaLocalKey();
+
+            for (let i = 0; i < 42; i++) {
+                const cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+                const key = formatFechaKey(cellDate);
+                const isOther = cellDate.getMonth() !== month;
+                const isToday = key === hoyKey;
+                const isSelected = key === fechaSeleccionadaKey;
+
+                const hits = obtenerHitosEnFecha(cellDate);
+                const colors = hits.slice(0, 3).map(h => h.color || '#f5b942');
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cal-day'
+                    + (isOther ? ' is-other' : '')
+                    + (isToday ? ' is-today' : '')
+                    + (isSelected ? ' is-selected' : '');
+                btn.onclick = () => seleccionarDiaCalendario(key);
+
+                const numSpan = document.createElement('span');
+                numSpan.textContent = String(cellDate.getDate());
+
+                const triWrap = document.createElement('div');
+                triWrap.className = 'cal-day-tris';
+                triWrap.innerHTML = crearTriangulosHtml(colors, true);
+
+                btn.append(numSpan, triWrap);
+                gridEl.appendChild(btn);
+            }
+        }
+
+        function renderHitos() {
+            const list = document.getElementById('milestones-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            const selDate = parseFechaKey(fechaSeleccionadaKey) || new Date();
+            const hits = obtenerHitosEnFecha(selDate);
+
+            const title = document.createElement('div');
+            title.className = 'day-section-title';
+            title.textContent = `Hitos · ${fechaSeleccionadaKey}`;
+            list.appendChild(title);
+
+            if (hits.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'empty-msg';
+                empty.textContent = 'Sin hitos registrados para este día.';
+                list.appendChild(empty);
+                return;
+            }
+
+            const repLabels = { none: 'Sin repetir', weekly: 'Cada semana', monthly: 'Cada mes' };
+            hits.forEach(h => {
+                const item = document.createElement('div');
+                item.className = 'milestone-item';
+                item.style.setProperty('--ms-color', h.color || '#f5b942');
+
+                const info = document.createElement('div');
+                info.innerHTML = `
+                    <div class="milestone-title">${escapeHtml(h.nombre)}</div>
+                    <div class="milestone-meta">${escapeHtml(h.hora || '09:00')} · ${repLabels[h.repeticion] || 'Sin repetir'} · +${formatCore(normalizarValorMonedaMedia(h.recompensa, 1))}🪙</div>
+                `;
+
+                const actions = document.createElement('div');
+                actions.className = 'habit-actions';
+
+                const btnDone = document.createElement('button');
+                btnDone.className = 'btn-plus';
+                btnDone.textContent = '✓';
+                btnDone.onclick = () => completarHito(h.id);
+
+                const btnDel = document.createElement('button');
+                btnDel.className = 'btn-del';
+                btnDel.textContent = '✕';
+                btnDel.onclick = () => borrarHito(h.id);
+
+                actions.append(btnDone, btnDel);
+                item.append(info, actions);
+                list.appendChild(item);
+            });
+        }
+
         // --- RENDER ---
         function renderTodo(feedbackMsg = '') {
             renderCasilleroSemanal();
+            recargarManaDiarioSiCorresponde();
 
             const coreEl = document.getElementById('core-display');
             const stripEl = document.getElementById('core-strip');
-            coreEl.textContent = `🪙 ${formatCore(state.coreBalance)} / ${formatCore(state.maxCore)} CORE`;
+            coreEl.textContent = `🪙 ${formatCompactNumber(state.coreBalance)} / ${formatCompactNumber(state.maxCore)}`;
 
             if (state.coreBalance !== ultimoCoreMostrado) {
                 ultimoCoreMostrado = state.coreBalance;
@@ -984,15 +2253,71 @@
                 sec.classList.toggle('active', sec.id === `view-${state.tabActiva}`);
             });
 
-            const hoyKey = obtenerDiaHoyKey();
-            const habitDaySelect = document.getElementById('habit-day');
-            if (habitDaySelect && !habitDaySelect.dataset.userTouched) {
-                habitDaySelect.value = hoyKey;
-            }
+            sincronizarPickerDiasHabito({ forzarHoy: true });
 
             renderHabitos();
             renderTareas();
+            renderCalendario();
+            renderHitos();
             renderTienda(feedbackMsg);
+
+            if (typeof actualizarBurbujasHUD === 'function') {
+                actualizarBurbujasHUD();
+            }
+        }
+
+        let ultimoHudCache = { hp: '', mp: '', coreFill: '', coreText: '' };
+
+        function actualizarBurbujasHUD({ hpPercent, mpPercent } = {}) {
+            const hpFill = document.getElementById('hud-hp-fill');
+            const hpVal  = document.getElementById('hud-hp-val');
+            const mpFill = document.getElementById('hud-mp-fill');
+            const mpVal  = document.getElementById('hud-mp-val');
+            const coreFill = document.getElementById('hud-core-fill');
+            const coreVal  = document.getElementById('hud-core-val');
+
+            if (hpFill && hpVal) {
+                const hpSource = (typeof hpPercent === 'number' && !Number.isNaN(hpPercent))
+                    ? hpPercent
+                    : (typeof state.guideHp === 'number' ? state.guideHp : 100);
+                const hp = clampPct(hpSource);
+                const hpStr = `${hp}%`;
+                if (ultimoHudCache.hp !== hpStr) {
+                    ultimoHudCache.hp = hpStr;
+                    hpFill.style.height = hpStr;
+                    hpVal.textContent = hpStr;
+                }
+            }
+
+            if (mpFill && mpVal) {
+                const mpSource = (typeof mpPercent === 'number' && !Number.isNaN(mpPercent))
+                    ? mpPercent
+                    : (typeof state.guideMp === 'number' ? state.guideMp : 70);
+                const mp = clampPct(mpSource);
+                const mpStr = `${mp}%`;
+                if (ultimoHudCache.mp !== mpStr) {
+                    ultimoHudCache.mp = mpStr;
+                    mpFill.style.height = mpStr;
+                    mpVal.textContent = mpStr;
+                }
+            }
+
+            if (coreFill && coreVal) {
+                const saldo = Number(state.coreBalance) || 0;
+                const tope = Math.max(0, Number(state.maxCore) || 0);
+                const pct = tope > 0 ? Math.max(0, Math.min(100, (saldo / tope) * 100)) : 0;
+                const fillStr = `${pct}%`;
+                const textStr = formatCompactNumber(saldo);
+
+                if (ultimoHudCache.coreFill !== fillStr) {
+                    ultimoHudCache.coreFill = fillStr;
+                    coreFill.style.height = fillStr;
+                }
+                if (ultimoHudCache.coreText !== textStr) {
+                    ultimoHudCache.coreText = textStr;
+                    coreVal.textContent = textStr;
+                }
+            }
         }
 
         function renderCasilleroSemanal() {
@@ -1006,8 +2331,10 @@
 
             const hoyKey = obtenerDiaHoyKey();
 
-            DIAS_SEMANA.forEach(d => {
+            const semanaActual = obtenerRangoSemanaActual();
+            semanaActual.forEach(d => {
                 const habitosDia = state.habits.filter(h => h.dia === d.key);
+                const hitsDia = obtenerHitosEnFecha(d.date).slice(0, 3);
 
                 const th = document.createElement('th');
                 th.textContent = d.short;
@@ -1025,19 +2352,33 @@
                 p1Row.appendChild(tdP1);
 
                 const tdSub = document.createElement('td');
-                if (habitosDia.length >= 2) {
-                    const stack = document.createElement('div');
-                    stack.className = 'dots-stack';
-                    const siguientes = habitosDia.slice(1, 4);
-                    siguientes.forEach((h, idx) => {
-                        const dot = document.createElement('span');
-                        dot.className = 'dot-sub';
-                        dot.style.backgroundColor = h.color || '#4da6ff';
-                        dot.style.zIndex = String(10 - idx);
-                        dot.title = `#${idx + 2} ${h.nombre}`;
-                        stack.appendChild(dot);
-                    });
-                    tdSub.appendChild(stack);
+                if (habitosDia.length >= 2 || hitsDia.length > 0) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'dots-cell-wrap';
+
+                    if (habitosDia.length >= 2) {
+                        const stack = document.createElement('div');
+                        stack.className = 'dots-stack';
+                        const siguientes = habitosDia.slice(1, 4);
+                        siguientes.forEach((h, idx) => {
+                            const dot = document.createElement('span');
+                            dot.className = 'dot-sub';
+                            dot.style.backgroundColor = h.color || '#4da6ff';
+                            dot.style.zIndex = String(10 - idx);
+                            dot.title = `#${idx + 2} ${h.nombre}`;
+                            stack.appendChild(dot);
+                        });
+                        wrap.appendChild(stack);
+                    }
+
+                    if (hitsDia.length > 0) {
+                        const triSpan = document.createElement('span');
+                        triSpan.innerHTML = crearTriangulosHtml(hitsDia.map(h => h.color || '#f5b942'), true);
+                        triSpan.title = hitsDia.map(h => h.nombre).join(', ');
+                        wrap.appendChild(triSpan);
+                    }
+
+                    tdSub.appendChild(wrap);
                 }
                 subRow.appendChild(tdSub);
             });
@@ -1048,7 +2389,7 @@
             list.innerHTML = '';
 
             if (state.habits.length === 0) {
-                list.innerHTML = '<div class="empty-msg">Sin hábitos todavía. Añade uno eligiendo su día, color y nivel de dificultad.</div>';
+                list.innerHTML = '<div class="empty-msg">Sin hábitos todavía. Añade uno eligiendo días, color y valor en monedas.</div>';
                 return;
             }
 
@@ -1071,7 +2412,7 @@
                     const top = document.createElement('div');
                     top.innerHTML = `
                         <div class="habit-name">#${i + 1} · ${escapeHtml(h.nombre)}</div>
-                        <div class="habit-meta">${formatCore(h.dificultad)} CORE</div>
+                        <div class="habit-meta"> + ${formatCore(h.dificultad)}🪙</div>
                     `;
 
                     const actions = document.createElement('div');
@@ -1080,13 +2421,13 @@
                     const btnPlus = document.createElement('button');
                     btnPlus.className = 'btn-plus';
                     btnPlus.textContent = '+';
-                    btnPlus.title = `Cumplido (+${formatCore(h.dificultad)} CORE)`;
+                    btnPlus.title = `Cumplido (+${formatCore(h.dificultad)})`;
                     btnPlus.onclick = () => ajustarHabito(h.id, 1);
 
                     const btnMinus = document.createElement('button');
                     btnMinus.className = 'btn-minus';
                     btnMinus.textContent = '−';
-                    btnMinus.title = `No cumplido (-${formatCore(h.dificultad)} CORE)`;
+                    btnMinus.title = `No cumplido (-${formatCore(h.dificultad)})`;
                     btnMinus.onclick = () => ajustarHabito(h.id, -1);
 
                     const btnUp = document.createElement('button');
@@ -1123,14 +2464,14 @@
             }
 
             state.tasks.forEach((t, i) => {
-                const diff = Number(t.dificultad) || 1;
+                const diff = normalizarValorMonedaMedia(t.dificultad, 1);
                 const item = document.createElement('div');
                 item.className = 'task-item';
 
                 const left = document.createElement('div');
                 left.innerHTML = `
                     <div class="task-title">${escapeHtml(t.nombre)}</div>
-                    <div class="task-reward">+${formatCore(diff)} CORE al completar</div>
+                    <div class="task-reward">+${formatCore(diff)}🪙 recompensa al completar</div>
                 `;
 
                 const right = document.createElement('div');
@@ -1139,7 +2480,7 @@
                 const btnDone = document.createElement('button');
                 btnDone.className = 'btn-plus';
                 btnDone.textContent = `✓`;
-                btnDone.title = `Completar tarea (+${formatCore(diff)} CORE)`;
+                btnDone.title = `Completar tarea (+${formatCore(diff)})`;
                 btnDone.onclick = () => completarTarea(i);
 
                 const btnDel = document.createElement('button');
@@ -1164,7 +2505,7 @@
             list.innerHTML = '';
 
             if (state.products.length === 0) {
-                list.innerHTML = '<div class="empty-msg">Tienda vacía. Añade un capricho y su coste en CORE.</div>';
+                list.innerHTML = '<div class="empty-msg">Tienda vacía. Añade un capricho y su coste en monedas.</div>';
                 return;
             }
 
@@ -1175,7 +2516,7 @@
                 const info = document.createElement('div');
                 info.innerHTML = `
                     <div class="shop-name">${escapeHtml(p.nombre)}</div>
-                    <div class="shop-price">🪙 ${formatCore(p.coste)} CORE</div>
+                    <div class="shop-price">🪙 ${formatCore(p.coste)}</div>
                 `;
 
                 const right = document.createElement('div');
@@ -1206,12 +2547,14 @@
                 .replace(/"/g, '&quot;');
         }
 
-        document.getElementById('habit-day').value = obtenerDiaHoyKey();
+        sincronizarPickerDiasHabito({ forzarHoy: true });
+        setGuideStage(true, { instant: true });
         renderTodo();
     </script>
 
     <!-- Sincronización opcional en la nube con Supabase -->
     <script src="supabase.js"></script>
+    <script src="gemini-coach.js"></script>
 
     <!-- Scripts de control del dispositivo (Mantener intactos) -->
     <script src="js/hardware.js"></script>
