@@ -28,21 +28,21 @@
             /* Variables adaptativas (escritorio / móvil) */
             --space-page: clamp(8px, 2vw, 12px);
             --space-bottom: clamp(44px, 9vw, 64px);
-            --space-card: clamp(9px, 1.8vw, 12px);
-            --space-gap: clamp(5px, 1.2vw, 10px);
+            --space-card: 12px;
+            --space-gap: 10px;
             --radius-card: clamp(11px, 2vw, 14px);
             --radius-hero: clamp(14px, 2.5vw, 18px);
-            --fs-base: clamp(12.5px, 1.9vw, 14px);
-            --fs-body: clamp(0.76rem, 1.5vw, 0.83rem);
-            --fs-meta: clamp(0.68rem, 1.3vw, 0.76rem);
-            --fs-micro: clamp(0.62rem, 1.2vw, 0.68rem);
+            --fs-base: 14px;
+            --fs-body: 0.9rem;
+            --fs-meta: 0.82rem;
+            --fs-micro: 0.76rem;
             --sprite-hero: clamp(64px, 16vw, 96px);
             --sprite-hud: clamp(56px, 13vw, 66px);
             --bubble-size: clamp(32px, 7.5vw, 38px);
             --sticky-core-top: clamp(68px, 15vw, 100px);
             --dot-p1: clamp(10px, 2.2vw, 13px);
             --dot-sub: clamp(8px, 1.7vw, 10px);
-            --btn-h: clamp(28px, 5vw, 34px);
+            --btn-h: 34px;
         }
 
         :root.is-r1-micro {
@@ -89,6 +89,32 @@
                 --dot-sub: 5px;
                 --btn-h: 22px;
             }
+        }
+
+        :root.is-r1-micro .tab-btn {
+            font-size: var(--fs-micro);
+            line-height: 1.1;
+            padding: 5px 2px;
+            text-overflow: clip;
+        }
+
+        :root.is-r1-micro .btn-cloud-pill,
+        :root.is-r1-micro .core-strip-btn {
+            font-size: var(--fs-micro);
+            line-height: 1.1;
+            padding: 3px 6px;
+        }
+
+        :root.is-r1-micro .btn-primary {
+            font-size: var(--fs-micro);
+            line-height: 1.1;
+            padding: 4px 8px;
+        }
+
+        :root.is-r1-micro .core-strip {
+            flex-wrap: nowrap;
+            gap: 4px;
+            padding: 4px 6px;
         }
 
         :root.is-r1-micro input,
@@ -335,9 +361,9 @@
             background: rgba(255, 255, 255, 0.06);
             color: var(--text);
             border: 1px solid var(--border-bright);
-            padding: clamp(2px, 0.6vw, 4px) clamp(5px, 1.3vw, 9px);
+            padding: 5px 11px;
             border-radius: 999px;
-            font-size: var(--fs-micro);
+            font-size: 0.82rem;
             font-weight: 600;
             white-space: nowrap;
         }
@@ -365,10 +391,10 @@
             background: transparent;
             border: 1px solid transparent;
             color: var(--muted);
-            padding: clamp(5px, 1.2vw, 8px) clamp(3px, 1vw, 6px);
+            padding: 9px 10px;
             border-radius: 8px;
             font-weight: 600;
-            font-size: var(--fs-meta);
+            font-size: 0.9rem;
             cursor: pointer;
             min-width: 0;
             overflow: hidden;
@@ -664,8 +690,8 @@
             background: rgba(68, 72, 84, 0.8);
             color: #ffffff;
             border: 1px solid var(--border-bright);
-            padding: clamp(5px, 1.1vw, 8px) clamp(8px, 1.8vw, 13px);
-            font-size: var(--fs-meta);
+            padding: 8px 14px;
+            font-size: 0.88rem;
         }
 
         .btn-plus, .btn-minus, .btn-move, .btn-del { height: var(--btn-h); }
@@ -694,7 +720,7 @@
         .milestone-item { border-left: 4px solid var(--ms-color, #f5b942); }
 
         .habit-name, .task-title, .shop-name, .milestone-title { font-weight: 600; color: #fff; font-size: var(--fs-body); word-break: break-word; }
-        .habit-meta, .task-reward, .shop-price, .milestone-meta { font-size: var(--fs-micro); color: var(--muted); }
+        .habit-meta, .task-reward, .shop-price, .milestone-meta { font-size: 0.8rem; color: var(--muted); }
         .task-reward, .shop-price { color: var(--accent); font-weight: 700; }
 
         .habit-actions { display: flex; gap: 3px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
@@ -704,8 +730,8 @@
             color: var(--accent);
             border: 1px solid rgba(245, 185, 66, 0.42);
             border-radius: 999px;
-            padding: 3px 8px;
-            font-size: var(--fs-meta);
+            padding: 5px 11px;
+            font-size: 0.82rem;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
@@ -2115,7 +2141,7 @@
                 const left = document.createElement('div');
                 left.innerHTML = `
                     <div class="task-title">${escapeHtml(t.nombre)}</div>
-                    <div class="task-reward">+${formatCore(diff)}🪙 recompensa al completar</div>
+                    <div class="task-reward">+${formatCore(diff)}🪙 </div>
                 `;
 
                 const right = document.createElement('div');
@@ -2191,21 +2217,16 @@
                 .replace(/"/g, '&quot;');
         }
 
+        initMicroViewportMode();
         sincronizarPickerDiasHabito({ forzarHoy: true });
         setGuideStage(true, { instant: true });
         renderTodo();
     </script>
 
-    <!-- Sincronización opcional en la nube con Supabase -->
-    <script src="supabase.js"></script>
-    <script src="gemini-coach.js"></script>
-
-    <!-- Scripts de control del dispositivo (Mantener intactos) -->
+    <!-- Scripts de control del dispositivo -->
     <script src="js/hardware.js"></script>
     <script src="js/app.js"></script>
     <script src="supabase.js"></script>
     <script src="gemini-coach.js"></script>
-    <script src="js/hardware.js"></script>
-    <script src="js/app.js"></script>
 </body>
 </html>
