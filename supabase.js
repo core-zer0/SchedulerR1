@@ -170,7 +170,8 @@ function normalizarPayloadRemoto(rawPayload, remotoTs) {
             localCoreDelta: 0,
             habits: [],
             tasks: [],
-            products: []
+            products: [],
+            milestones: []
         };
 
     const habits = Array.isArray(base.habits)
@@ -188,6 +189,7 @@ function normalizarPayloadRemoto(rawPayload, remotoTs) {
         habits,
         tasks: Array.isArray(base.tasks) ? base.tasks : [],
         products: Array.isArray(base.products) ? base.products : [],
+        milestones: Array.isArray(base.milestones) ? base.milestones : [],
         localCoreDelta: Number(base.localCoreDelta) || 0,
         updatedAt: Math.max(Number(remotoTs) || 0, Number(base.updatedAt) || 0)
     };
@@ -263,6 +265,7 @@ function fusionarEstadoAditivo(remotoPayload, localPayload, remotoTs = 0) {
         })),
         tasks: unirListasPorId(baseRemota.tasks, baseLocal.tasks),
         products: unirListasPorId(baseRemota.products, baseLocal.products),
+        milestones: unirListasPorId(baseRemota.milestones, baseLocal.milestones),
         updatedAt: Math.max(Number(remotoTs) || 0, Number(baseLocal.updatedAt) || 0, Date.now())
     };
 }

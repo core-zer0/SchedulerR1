@@ -39,7 +39,7 @@
             --sprite-hero: clamp(64px, 16vw, 96px);
             --sprite-hud: clamp(56px, 13vw, 66px);
             --bubble-size: clamp(32px, 7.5vw, 38px);
-            --sticky-core-top: clamp(68px, 15vw, 100px);
+            --sticky-core-top: 100px;
             --dot-p1: clamp(10px, 2.2vw, 13px);
             --dot-sub: clamp(8px, 1.7vw, 10px);
             --btn-h: 34px;
@@ -61,7 +61,7 @@
             --sprite-hero: 44px;
             --sprite-hud: 40px;
             --bubble-size: 24px;
-            --sticky-core-top: 46px;
+            --sticky-core-top: 68px;
             --dot-p1: 7px;
             --dot-sub: 5px;
             --btn-h: 22px;
@@ -84,7 +84,7 @@
                 --sprite-hero: 44px;
                 --sprite-hud: 40px;
                 --bubble-size: 24px;
-                --sticky-core-top: 46px;
+                --sticky-core-top: 68px;
                 --dot-p1: 7px;
                 --dot-sub: 5px;
                 --btn-h: 22px;
@@ -101,6 +101,9 @@
         :root.is-r1-micro .btn-cloud-pill,
         :root.is-r1-micro .core-strip-btn {
             font-size: var(--fs-micro);
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
             line-height: 1.1;
             padding: 3px 6px;
         }
@@ -111,10 +114,34 @@
             padding: 4px 8px;
         }
 
+        :root.is-r1-micro .week-grid-wrap,
+        :root.is-r1-micro .core-strip,
+        :root.is-r1-micro .tabs,
+        :root.is-r1-micro .guide-card,
+        :root.is-r1-micro .card {
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            box-shadow: none;
+        }
+
+        :root.is-r1-micro .week-grid-wrap {
+            background-color: rgba(26, 28, 34, 1);
+        }
+
         :root.is-r1-micro .core-strip {
+            background-color: rgba(36, 30, 18, 1);
             flex-wrap: nowrap;
             gap: 4px;
             padding: 4px 6px;
+        }
+
+        :root.is-r1-micro .tabs {
+            background-color: rgba(20, 22, 27, 1);
+        }
+
+        :root.is-r1-micro .guide-card,
+        :root.is-r1-micro .card {
+            background-color: rgba(24, 26, 32, 1);
         }
 
         :root.is-r1-micro input,
@@ -155,6 +182,15 @@
             white-space: normal;
             text-align: center;
             padding: 4px 6px;
+        }
+
+        :root.is-r1-micro .guide-sprite-frame {
+            box-shadow: none;
+            background: #0e1016;
+        }
+
+        :root.is-r1-micro body {
+            background-attachment: scroll;
         }
 
         body {
@@ -651,7 +687,7 @@
         input.grow { flex: 1 1 110px; }
         input[type="color"] { width: 38px; height: var(--btn-h); padding: 2px; border-radius: 8px; }
 
-        .day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; width: 100%; }
+        .day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 420px; margin: 0 auto; }
         .day-pill {
             background: rgba(14, 15, 19, 0.75);
             border: 1px solid var(--border);
@@ -659,6 +695,9 @@
             padding: clamp(4px, 1vw, 7px) 0;
             border-radius: 7px;
             font-size: var(--fs-micro);
+            display: flex;
+            align-items: center;
+            justify-content: center;
             font-weight: 700;
             text-align: center;
         }
@@ -701,7 +740,7 @@
         .btn-del { background: rgba(255, 69, 58, 0.1); color: #ff7b72; border: 1px solid rgba(255, 69, 58, 0.22); width: clamp(22px, 4.5vw, 28px); font-size: var(--fs-meta); }
         .btn-buy { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(245, 185, 66, 0.36); padding: 5px 9px; font-size: var(--fs-meta); white-space: nowrap; }
 
-        .day-section-title { font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin: 8px 2px 4px; }
+        .day-section-title { font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin: 8px 2px 4px; text-align: center; }
         .day-section-title.today-title { color: var(--accent); }
 
         .habit-item, .task-item, .shop-item, .milestone-item {
@@ -763,18 +802,6 @@
         .empty-msg { color: var(--muted); font-size: var(--fs-meta); text-align: center; padding: 10px 6px; }
         .feedback { font-size: var(--fs-micro); color: var(--accent); min-height: 14px; margin-top: 4px; }
 
-        /* Fallback CSS puro si JS aún no aplicó .is-r1-micro */
-        @media (max-width: 300px) and (max-height: 300px) {
-            :root {
-                --space-page: 5px;
-                --space-bottom: 24px;
-                --space-card: 6px;
-                --space-gap: 4px;
-                --fs-base: 11px;
-                --sprite-hero: 48px;
-                --bubble-size: 27px;
-            }
-        }
     </style>
 </head>
 <body>
@@ -996,6 +1023,28 @@
                         <input type="number" id="max-core-input" min="0" step="0.5" placeholder="Tope" style="width:90px;">
                         <button class="btn-primary" onclick="guardarMaxCore()">Guardar</button>
                     </div>
+                    <details class="byok-guide-box" style="margin-top:8px;">
+                        <summary class="byok-guide-summary">
+                            <span>💶 Importar extracto de hucha (opcional)</span>
+                            <span>▾</span>
+                        </summary>
+                        <div style="margin-top:6px; display:flex; flex-direction:column; gap:6px;">
+                            <div class="form-row">
+                                <input type="file" id="paypal-statement-input" accept=".csv,.json,text/csv,application/json" style="font-size:var(--fs-micro); max-width:100%;">
+                                <button type="button" class="btn-cloud-pill" id="paypal-clear-btn" onclick="limpiarSelectorPayPal()">Limpiar</button>
+                            </div>
+                            <div id="paypal-preview-box" style="display:none; font-size:var(--fs-micro); color:var(--text);">
+                                <span id="paypal-preview-text"></span>
+                                <div class="form-row" style="margin-top:4px;">
+                                    <button type="button" class="btn-buy" id="paypal-apply-btn">Aplicar tope</button>
+                                    <button type="button" class="btn-cloud-pill" onclick="limpiarSelectorPayPal()">Cancelar</button>
+                                </div>
+                            </div>
+                            <div class="byok-guide-note">
+                                Opcional para llevar un control más fino de tus ahorros. Se lee solo en memoria local: <strong>no se guarda el archivo ni movimientos</strong>, únicamente el monto total fijado como tope de recompensas. Al terminar, puedes borrar el extracto de tu dispositivo.
+                            </div>
+                        </div>
+                </details>
                     <div class="feedback" id="shop-feedback"></div>
                 </div>
                 <div class="card">
@@ -1198,7 +1247,7 @@
             const workspace = document.getElementById('app-workspace');
             const downHandle = document.getElementById('guide-slide-down-btn');
             const upHandle = document.getElementById('guide-slide-up-btn');
-            const WHEEL_TICKS_REQUIRED = 3;
+            const WHEEL_TICKS_REQUIRED = 4;
             const WHEEL_TICK_WINDOW_MS = 900;
 
             function bindVerticalSwipe(el, threshold, onTrigger) {
@@ -1923,13 +1972,21 @@
                 sec.classList.toggle('active', sec.id === `view-${state.tabActiva}`);
             });
 
-            sincronizarPickerDiasHabito({ forzarHoy: true });
-
-            renderHabitos();
-            renderTareas();
-            renderCalendario();
-            renderHitos();
-            renderTienda(feedbackMsg);
+            if (state.tabActiva === 'habits') {
+                sincronizarPickerDiasHabito({ forzarHoy: true });
+                renderHabitos();
+            } else if (state.tabActiva === 'tasks') {
+                renderTareas();
+            } else if (state.tabActiva === 'calendar') {
+                renderCalendario();
+                renderHitos();
+            } else if (state.tabActiva === 'shop') {
+                renderTienda(feedbackMsg);
+            } else {
+                state.tabActiva = 'habits';
+                sincronizarPickerDiasHabito({ forzarHoy: true });
+                renderHabitos();
+            }
 
             if (typeof actualizarBurbujasHUD === 'function') {
                 actualizarBurbujasHUD();
@@ -2221,11 +2278,13 @@
         sincronizarPickerDiasHabito({ forzarHoy: true });
         setGuideStage(true, { instant: true });
         renderTodo();
+        window.initPayPalImport?.();
     </script>
 
     <!-- Scripts de control del dispositivo -->
     <script src="js/hardware.js"></script>
     <script src="js/app.js"></script>
+    <script src="extract-import.js"></script>
     <script src="supabase.js"></script>
     <script src="gemini-coach.js"></script>
 </body>
