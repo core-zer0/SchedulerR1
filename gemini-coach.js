@@ -4,6 +4,8 @@ const GEMINI_WORKING_MODEL_KEY = 'rabbit_core_gemini_model_ok_v1';
 const GEMINI_CACHE_KEY = 'rabbit_core_gemini_cache_v1';
 const GEMINI_QUESTION_LOCK_KEY = 'rabbit_core_gemini_q_lock_v1';
 const GEMINI_QUOTA_LOCK_KEY = 'rabbit_core_gemini_quota_lock_v1';
+const GEMINI_CHECKPOINT_KEY = 'rabbit_core_checkpoint_v1';
+const GEMINI_CHARLAR_IDX_KEY = 'rabbit_core_charlar_idx_v1';
 const LOCAL_COACH_HIST_KEY = 'rabbit_core_local_coach_hist_v1';
 const GEMINI_SPEECH_HIST_KEY = 'rabbit_core_gemini_speech_hist_v1';
 const GEMINI_ACTIVITY_LOG_KEY = 'rabbit_core_gemini_activity_v1';
@@ -17,7 +19,8 @@ const GEMINI_CLICK_COOLDOWN_NO_KEY_MS = 5 * 1000;
 const LOCAL_THINK_DELAY_MS = 1200;
 const MODEL_TIMEOUT_MS = 6500;
 
-const TOPIC_ROTATION = ['habits', 'tasks', 'calendar', 'casual'];
+const CHARLAR_MODES = ['menu', 'day_facts', 'checkpoint', 'casual_advice'];
+const TOPIC_ROTATION = ['calendar', 'tasks', 'habits', 'casual'];
 
 // Cascada de modelos gratuitos en Google AI Studio (de mayor cuota a respaldo Gemini)
 const GEMINI_MODELS_CASCADE = [
@@ -25,6 +28,27 @@ const GEMINI_MODELS_CASCADE = [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemma-4-31b-it'
+];
+
+const CURIOSIDADES_DIA = [
+    'Los pulpos tienen tres corazones y su sangre es azul por llevar cobre en lugar de hierro.',
+    'En Japón existe el shinrin-yoku ("baño de bosque"), pensado para bajar pulsaciones sin hacer deporte.',
+    'El cerebro gasta cerca del 20% de la energía en reposo, así que hidratarte antes de decidir ayuda más de lo que parece.',
+    'Las nutrias marinas se sujetan de las patas al dormir en el agua para no separarse con la corriente.'
+];
+
+const FESTIVOS_REFERENCIA_ES = [
+    { mmdd: '01-01', nombre: 'Año Nuevo' },
+    { mmdd: '01-06', nombre: 'Epifanía del Señor' },
+    { mmdd: '03-19', nombre: 'San José (Comunitat Valenciana)' },
+    { mmdd: '05-01', nombre: 'Día del Trabajador' },
+    { mmdd: '08-15', nombre: 'Asunción de la Virgen' },
+    { mmdd: '10-09', nombre: 'Diada de la Comunitat Valenciana' },
+    { mmdd: '10-12', nombre: 'Fiesta Nacional de España' },
+    { mmdd: '11-01', nombre: 'Todos los Santos' },
+    { mmdd: '12-06', nombre: 'Día de la Constitución' },
+    { mmdd: '12-08', nombre: 'Inmaculada Concepción' },
+    { mmdd: '12-25', nombre: 'Navidad' }
 ];
 
 const ASCII_EMOTION_STATES = {
@@ -118,6 +142,114 @@ function cargarConfigGemini() {
     }
 }
 
+function elegirSiguienteModoCharlar(forzarModo = '') {
+    if (CHARLAR_MODES.includes(forzarModo)) return forzarModo;
+    let idx = 0;
+    try {
+        idx = Number(localStorage.getItem(GEMINI_CHARLAR_IDX_KEY) || 0) || 0;
+    } catch {
+        idx = 0;
+    }
+    const modo = CHARLAR_MODES[idx % CHARLAR_MODES.length];
+    try {
+        localStorage.setItem(GEMINI_CHARLAR_IDX_KEY, String((idx + 1) % CHARLAR_MODES.length));
+    } catch {
+        // Ignorar errores de almacenamiento
+    }
+    return modo;
+}
+
+function obtenerFestivosCercanos(fechaBase = new Date()) {
+    const baseMs = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate()).getTime();
+    const candidatos = [];
+
+    for (const f of FESTIVOS_REFERENCIA_ES) {
+        const [mm, dd] = f.mmdd.split('-').map(Number);
+        for (const anio of [fechaBase.getFullYear(), fechaBase.getFullYear() + 1]) {
+            const targetMs = new Date(anio, mm - 1, dd).getTime();
+            const diffDias = Math.round((targetMs - baseMs) / 86400000);
+            if (diffDias >= -1 && diffDias <= 25) {
+                const etiqueta = diffDias === 0 ? 'hoy' : diffDias === 1 ? 'mañana' : diffDias === -1 ? 'ayer' : `en ${diffDias} días`;
+                candidatos.push({ nombre: f.nombre, diffDias, etiqueta });
+            }
+        }
+    }
+
+    return candidatos
+        .sort((a, b) => Math.abs(a.diffDias) - Math.abs(b.diffDias))
+        .slice(0, 2);
+}
+
+function obtenerRecompensaTarea(tarea) {
+    if (!tarea || typeof tarea !== 'object') return 0;
+    const candidatos = [
+        tarea.dificultad,
+        tarea.monedas,
+        tarea.recompensa,
+        tarea.coins,
+        tarea.puntos,
+        tarea.reward,
+        tarea.core
+    ];
+    for (const val of candidatos) {
+        const num = Number(val);
+        if (!Number.isNaN(num) && num > 0) return num;
+    }
+    return 0;
+}
+
+function obtenerTareasPorRecompensa(tasks = []) {
+    const lista = Array.isArray(tasks) ? tasks.filter(t => t && t.nombre) : [];
+    return [...lista]
+        .sort((a, b) => obtenerRecompensaTarea(b) - obtenerRecompensaTarea(a))
+        .slice(0, 4)
+        .map(t => ({
+            nombre: t.nombre,
+            recompensa: obtenerRecompensaTarea(t)
+        }));
+}
+
+function obtenerCheckpointSlot(hour = new Date().getHours()) {
+    if (hour >= 8 && hour < 13.5) return 'cp1';
+    if (hour >= 13.5 && hour < 16) return 'cp2';
+    if (hour >= 16 && hour < 20.5) return 'cp3';
+    return 'cp4';
+}
+
+function leerEstadoCheckpoint() {
+    const hoy = obtenerFechaHoyLocalSegura();
+    const slot = obtenerCheckpointSlot();
+    try {
+        const raw = JSON.parse(localStorage.getItem(GEMINI_CHECKPOINT_KEY) || '{}');
+        if (raw.date !== hoy) {
+            return { date: hoy, slot, completedSlots: [], pendingFollowUpSlot: null, lastMoodAnswer: null };
+        }
+        return {
+            date: hoy,
+            slot,
+            completedSlots: Array.isArray(raw.completedSlots) ? raw.completedSlots : [],
+            pendingFollowUpSlot: raw.pendingFollowUpSlot || null,
+            lastMoodAnswer: raw.lastMoodAnswer || null
+        };
+    } catch {
+        return { date: hoy, slot, completedSlots: [], pendingFollowUpSlot: null, lastMoodAnswer: null };
+    }
+}
+
+function guardarEstadoCheckpoint(next) {
+    try {
+        localStorage.setItem(GEMINI_CHECKPOINT_KEY, JSON.stringify({
+            date: next.date || obtenerFechaHoyLocalSegura(),
+            slot: next.slot || obtenerCheckpointSlot(),
+            completedSlots: Array.from(new Set(next.completedSlots || [])),
+            pendingFollowUpSlot: next.pendingFollowUpSlot || null,
+            lastMoodAnswer: next.lastMoodAnswer || null
+        }));
+    } catch {
+        // Ignorar errores de almacenamiento
+    }
+}
+
 function obtenerRestanteBloqueoPreguntasMs() {
     try {
         const until = Number(localStorage.getItem(GEMINI_QUESTION_LOCK_KEY) || 0);
@@ -154,7 +286,7 @@ function activarBloqueoCuota(ms = GEMINI_QUOTA_COOLDOWN_MS) {
 
 const HUD_BUBBLE_INFO = {
     hp: 'Vida: representa si completas tus hábitos marcados, para que de un vistazo sepas si ha sido una semana productiva o no.',
-    mp: 'Maná: medidor de ánimo basado en preguntas o check-ins (ej. "¿Qué tal has dormido hoy?" → Bien sube maná, Mal baja maná) para recomendar prácticas saludables.'
+    mp: 'Maná: medidor de ánimo basado en checkpoints o check-ins para adaptar el ritmo del día.'
 };
 
 const MANUAL_MP_OPTIONS = ['0%', '25%', '50%', '75%', '100%'];
@@ -211,23 +343,16 @@ function mostrarInfoBurbuja(tipo) {
 
 function ajustarManaPorRespuesta(textoChip) {
     const limpio = String(textoChip || '').toLowerCase();
-    const bajaMana = /\b(descansar|cerrar|desconectar|mal|cansado|fatal|agotado|bajo|estresado|parar|respiro)\b/.test(limpio);
-    const subeMana = /\b(bien|genial|descansado|arriba|motivado|ok|esfuerzo|rato más|rato mas|seguir|dale|energía|energia|ahora|hoy)\b/.test(limpio);
+    const bajaMana = /\b(descansar|cerrar|desconectar|mal|cansado|fatal|agotado|bajo|estresado|parar|respiro|sin cuerda)\b/.test(limpio);
+    const subeMana = /\b(bien|genial|descansado|arriba|motivado|ok|esfuerzo|rato más|rato mas|seguir|dale|energía|energia|ahora|hoy|con cuerda)\b/.test(limpio);
 
     const baseMp = obtenerMpActual();
     let delta = 0;
 
-    if (bajaMana && !subeMana) {
-        delta = -15;
-    } else if (subeMana && !bajaMana) {
-        delta = 12;
-    } else if (/\b(no|luego|mañana)\b/.test(limpio)) {
-        delta = -8;
-    } else if (/\b(sí|si)\b/.test(limpio)) {
-        delta = 10;
-    } else {
-        delta = -4;
-    }
+    if (bajaMana && !subeMana) delta = -15;
+    else if (subeMana && !bajaMana) delta = 12;
+    else if (/\b(no|luego|mañana|pausa)\b/.test(limpio)) delta = -6;
+    else if (/\b(sí|si|preparar|empezar)\b/.test(limpio)) delta = 8;
 
     const nextMp = clampPctSafe(baseMp + delta);
     geminiCurrentMp = nextMp;
@@ -235,18 +360,12 @@ function ajustarManaPorRespuesta(textoChip) {
     if (typeof state !== 'undefined') {
         state.guideMp = nextMp;
         state.updatedAt = Date.now();
-        if (typeof guardarLocalSolo === 'function') {
-            guardarLocalSolo();
-        } else if (typeof guardarEstado === 'function') {
-            guardarEstado();
-        }
+        if (typeof guardarLocalSolo === 'function') guardarLocalSolo();
+        else if (typeof guardarEstado === 'function') guardarEstado();
     }
 
     if (typeof actualizarBurbujasHUD === 'function') {
-        actualizarBurbujasHUD({
-            hpPercent: obtenerHpActual(),
-            mpPercent: geminiCurrentMp
-        });
+        actualizarBurbujasHUD({ hpPercent: obtenerHpActual(), mpPercent: geminiCurrentMp });
     }
 
     return delta;
@@ -271,9 +390,7 @@ function toggleGeminiSettings() {
     const box = document.getElementById('gemini-settings-box');
     if (!box) return;
     box.classList.toggle('open');
-    if (box.classList.contains('open')) {
-        sincronizarInputsGemini();
-    }
+    if (box.classList.contains('open')) sincronizarInputsGemini();
 }
 
 function guardarGeminiConfig() {
@@ -374,7 +491,7 @@ function renderSliderOpciones(options) {
     slider.innerHTML = '';
 
     const lista = Array.isArray(options)
-        ? options.map(o => String(o).trim()).filter(Boolean).slice(0, 6)
+        ? options.map(o => String(o).trim()).filter(Boolean).slice(0, 4)
         : [];
 
     if (lista.length === 0) {
@@ -442,13 +559,9 @@ function renderGuiaUI({ mood, speech, hpPercent, mpPercent, frames, options, col
     if (badge && mood) badge.textContent = mood;
     if (speechEl && speech) {
         speechEl.textContent = speech;
-        if (mood !== 'Pensando' && mood !== 'Error IA') {
-            registrarFraseDicha(speech);
-        }
+        if (mood !== 'Pensando' && mood !== 'Error IA') registrarFraseDicha(speech);
     }
-    if (frameBox && color) {
-        frameBox.style.setProperty('--guide-color', color);
-    }
+    if (frameBox && color) frameBox.style.setProperty('--guide-color', color);
 
     if (typeof mpPercent === 'number' && !Number.isNaN(mpPercent)) {
         geminiCurrentMp = Math.max(0, Math.min(100, Math.round(mpPercent)));
@@ -518,13 +631,8 @@ function analizarHistorialHabitos(habits, actividadReciente = []) {
         }
     });
 
-    actividadReciente
-        .filter(a => a.date === hoyFecha && a.tipo === 'habito_ok' && a.detalle)
-        .forEach(a => completedToday.add(a.detalle));
-
-    actividadReciente
-        .filter(a => a.date === hoyFecha && a.tipo === 'habito_fallo' && a.detalle)
-        .forEach(a => droppedToday.add(a.detalle));
+    actividadReciente.filter(a => a.date === hoyFecha && a.tipo === 'habito_ok' && a.detalle).forEach(a => completedToday.add(a.detalle));
+    actividadReciente.filter(a => a.date === hoyFecha && a.tipo === 'habito_fallo' && a.detalle).forEach(a => droppedToday.add(a.detalle));
 
     const completedTasksToday = actividadReciente
         .filter(a => a.date === hoyFecha && a.tipo === 'tarea_ok' && a.detalle)
@@ -548,7 +656,7 @@ function clasificarNivel(pct, bajo = 30, alto = 75) {
 
 function resumirHitosContexto() {
     if (typeof state === 'undefined' || !Array.isArray(state.milestones) || state.milestones.length === 0) {
-        return { todayMilestones: [], upcomingMilestones: [] };
+        return { todayMilestones: [], upcomingMilestones: [], weekMilestones: [] };
     }
     const hoy = new Date();
     const hoyKey = typeof formatFechaKey === 'function' ? formatFechaKey(hoy) : '';
@@ -557,18 +665,27 @@ function resumirHitosContexto() {
 
     const todayMilestones = [];
     const upcomingMilestones = [];
+    const weekMilestones = [];
 
-    state.milestones.forEach(ms => {
-        if (!ms || !ms.nombre) return;
-        const aplicaHoy = typeof hitoAplicaEnFecha === 'function' ? hitoAplicaEnFecha(ms, hoy) : ms.fecha === hoyKey;
-        const aplicaManana = typeof hitoAplicaEnFecha === 'function' ? hitoAplicaEnFecha(ms, manana) : ms.fecha === mananaKey;
-        if (aplicaHoy) todayMilestones.push(ms.nombre);
-        else if (aplicaManana) upcomingMilestones.push(ms.nombre);
-    });
+    for (let offset = 0; offset <= 7; offset += 1) {
+        const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + offset);
+        const key = typeof formatFechaKey === 'function' ? formatFechaKey(fecha) : '';
+        state.milestones.forEach(ms => {
+            if (!ms || !ms.nombre) return;
+            const aplica = typeof hitoAplicaEnFecha === 'function' ? hitoAplicaEnFecha(ms, fecha) : ms.fecha === key;
+            if (!aplica) return;
+            if (offset === 0 && !todayMilestones.includes(ms.nombre)) todayMilestones.push(ms.nombre);
+            else if (offset === 1 && !upcomingMilestones.includes(ms.nombre)) upcomingMilestones.push(ms.nombre);
+            const etiqueta = offset === 0 ? 'hoy' : offset === 1 ? 'mañana' : `en ${offset}d`;
+            const item = `${ms.nombre} (${etiqueta})`;
+            if (!weekMilestones.includes(item)) weekMilestones.push(item);
+        });
+    }
 
     return {
         todayMilestones: todayMilestones.slice(0, 3),
-        upcomingMilestones: upcomingMilestones.slice(0, 3)
+        upcomingMilestones: upcomingMilestones.slice(0, 3),
+        weekMilestones: weekMilestones.slice(0, 5)
     };
 }
 
@@ -596,11 +713,10 @@ function construirContextoApp(userPrompt = '', extra = {}) {
     const dias = typeof DIAS_SEMANA !== 'undefined'
         ? DIAS_SEMANA.map(d => d.key)
         : ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
-    dias.forEach(k => {
-        cargaSemanal[k] = allHabits.filter(h => h.dia === k).length;
-    });
+    dias.forEach(k => { cargaSemanal[k] = allHabits.filter(h => h.dia === k).length; });
 
     const allTasks = typeof state !== 'undefined' && Array.isArray(state.tasks) ? state.tasks : [];
+    const topRewardTasks = obtenerTareasPorRecompensa(allTasks);
     const saldo = typeof state !== 'undefined' ? Number(state.coreBalance) || 0 : 0;
     const tope = typeof state !== 'undefined' ? Number(state.maxCore) || 250 : 250;
     const ratioMeta = tope > 0 ? Math.round((saldo / tope) * 100) : 0;
@@ -611,12 +727,10 @@ function construirContextoApp(userPrompt = '', extra = {}) {
     const historial = analizarHistorialHabitos(allHabits, actividadReciente);
     const hitosCtx = resumirHitosContexto();
     const tiendaCtx = resumirTiendaContexto(saldo);
+    const cp = leerEstadoCheckpoint();
 
     const completedSet = new Set(historial.completedTodaySample);
-    const pendingHabitsToday = habitsHoy
-        .map(h => h.nombre)
-        .filter(nombre => !completedSet.has(nombre))
-        .slice(0, 6);
+    const pendingHabitsToday = habitsHoy.map(h => h.nombre).filter(nombre => !completedSet.has(nombre)).slice(0, 6);
 
     const exitosHoy = historial.completedTodaySample.length + historial.completedTasksToday.length;
     const fallosHoy = historial.droppedTodaySample.length;
@@ -630,6 +744,14 @@ function construirContextoApp(userPrompt = '', extra = {}) {
     return {
         day: hoyKey,
         hour: new Date().getHours(),
+        charlarMode: extra.charlarMode || 'casual_advice',
+        nearbyHolidays: obtenerFestivosCercanos(),
+        checkpoint: {
+            slot: cp.slot,
+            needsMoodCheck: Boolean(extra.needsMoodCheck),
+            inFollowUp: Boolean(extra.inFollowUp),
+            lastMoodAnswer: cp.lastMoodAnswer
+        },
         topicFocus: extra.topicFocus || 'casual',
         forbiddenTopics: extraerTemasVetados(recentSpeeches),
         ritmoHoy,
@@ -652,10 +774,12 @@ function construirContextoApp(userPrompt = '', extra = {}) {
         },
         milestonesToday: hitosCtx.todayMilestones,
         milestonesTomorrow: hitosCtx.upcomingMilestones,
+        weekMilestones: hitosCtx.weekMilestones,
         affordableRewards: tiendaCtx.affordableRewards,
         closestReward: tiendaCtx.closestReward,
         pendingTasksCount: allTasks.length,
-        pendingTasksSample: allTasks.slice(0, 4).map(t => t.nombre),
+        topRewardTasks,
+        pendingTasksSample: topRewardTasks.map(t => t.nombre),
         recentSpeeches,
         chatTurn: Number(extra.chatTurn) || 0,
         lifeHp,
@@ -700,12 +824,8 @@ function elegirVarianteAntiRepeticion(candidatos, prefijo) {
 }
 
 function seleccionarEstadoAsciiLocal(evento, ctx) {
-    if (evento === 'positive') {
-        return ctx.affordableRewards.length > 0 ? ASCII_EMOTION_STATES.botin : ASCII_EMOTION_STATES.impulso;
-    }
-    if (evento === 'negative') {
-        return ctx.activitySummary.recentDrops >= 2 ? ASCII_EMOTION_STATES.fatiga : ASCII_EMOTION_STATES.calma;
-    }
+    if (evento === 'positive') return ctx.affordableRewards.length > 0 ? ASCII_EMOTION_STATES.botin : ASCII_EMOTION_STATES.impulso;
+    if (evento === 'negative') return ctx.activitySummary.recentDrops >= 2 ? ASCII_EMOTION_STATES.fatiga : ASCII_EMOTION_STATES.calma;
     if (ctx.moodState === 'agotado_o_bajo') return ASCII_EMOTION_STATES.fatiga;
     if (ctx.milestonesToday.length > 0) return ASCII_EMOTION_STATES.alerta_hito;
     if (ctx.hour >= 22 || ctx.hour < 6) return ASCII_EMOTION_STATES.nocturno;
@@ -714,63 +834,85 @@ function seleccionarEstadoAsciiLocal(evento, ctx) {
     return ASCII_EMOTION_STATES.foco;
 }
 
-const COMPANION_FALLBACK_LINES = {
-    casual_open: [
-        '¿Café, agua o directamente mirar por la ventana un rato?',
-        'Si hoy no toca épica, con mover un poco el cuello ya vas servida.',
-        'Dato no solicitado: la mesa siempre parece más habitable tras quitar dos tazas.',
-        '¿Modo partida corta o hoy toca sofá y manta?',
-        'A veces el mejor plan de la tarde es poner un disco y no correr.',
-        '¿Cómo va esa batería social y mental hoy?',
-        'Un vaso de agua ahora mismo tiene mejor prensa que otro café.',
-        'Si te pidiera elegir un snack imaginario ahora, ¿cuál cae?'
-    ],
-    casual_pregunta: [
-        '¿Qué tal va el día por ahí, con cuerda o pidiendo tregua?',
-        '¿Te apetece un empujón corto o prefieres cháchara sin compromiso?',
-        '¿Hoy estamos de hacer recados o de modo NPC tranquilo?'
-    ],
-    pos_charla: [
-        'Buen tanto. Ya que estás en racha, ¿estiras piernas o te haces algo rico?',
-        'Anotado. Eso suma aunque sea en silencio y sin aplausos.',
-        'Bien tirado. Si te sobra un minuto, suelta los hombros.',
-        'Qué bien sienta tachar algo y volver a lo humano.'
-    ],
-    neg_charla: [
-        'Nada, un día torcido lo tiene cualquiera; no le hagas autopsia.',
-        'Cero drama. Mañana se baraja otra vez y listo.',
-        'Si hoy tocó resbalón, al menos que sea con algo calentito.',
-        'A veces el mando falla y no es culpa del jugador.'
-    ],
-    reply_charla: [
-        'Me cuadra. Hazlo a tu ritmo y sin montar película.',
-        'Justo eso: un cierre limpio y a otra cosa.',
-        'Vendido. Guarda algo de cabeza para el resto del día.'
-    ]
-};
+function construirConsejoUtilTarea(tarea = '') {
+    const t = String(tarea || '').toLowerCase();
+    if (/jard[ií]n|poda|hojas|terraza|patio|limpiar/.test(t)) {
+        return 'Para limpiar el jardín hacen falta buenas herramientas, ropa adecuada y gafas y guantes de protección, mejor con luz natural.';
+    }
+    if (/entren|gym|pesas|correr|estir/.test(t)) {
+        return 'Conviene estirar bien antes, ventilar el sitio y tener agua a mano.';
+    }
+    if (/compra|recado|farmacia|banco/.test(t)) {
+        return 'Lleva la lista cerrada y agrupa el trayecto para no gastar energía extra.';
+    }
+    return 'Prepara lo mínimo sobre la mesa y haz un bloque corto sin abrir frentes nuevos.';
+}
 
-function respuestaLocalFallback(evento = 'neutral', userPrompt = '', allowQuestions = false, topicFocus = 'casual') {
-    const ctx = construirContextoApp(userPrompt, { allowQuestions, topicFocus });
+function respuestaLocalFallback(evento = 'neutral', userPrompt = '', allowQuestions = false, topicFocus = 'casual', extra = {}) {
+    const ctx = construirContextoApp(userPrompt, { allowQuestions, topicFocus, ...extra });
     const mpActual = obtenerMpActual();
     const hpActual = obtenerHpActual();
     const estadoAscii = seleccionarEstadoAsciiLocal(evento, ctx);
+    const cp = leerEstadoCheckpoint();
+    const charlarMode = extra.charlarMode || 'casual_advice';
 
-    if (userPrompt) {
-        const cierre = ctx.energyMood < 45 || ctx.mpDeltaApplied < 0
-            ? elegirVarianteAntiRepeticion([
-                'Baja el ritmo un cambio y cierra con algo ligero.',
-                'Sin culpa: haz solo el paso mínimo y desconecta.',
-                'Guarda batería para mañana; hoy ya has dado la cara.'
-            ], 'reply_low')
-            : elegirVarianteAntiRepeticion([
-                ...COMPANION_FALLBACK_LINES.reply_charla,
-                ctx.prioridadHoy ? `Buen pulso; si te apetece, toca ${ctx.prioridadHoy}.` : 'Mantén un cierre tranquilo y no abras frentes nuevos.',
-                ctx.pendingTasksSample[0] ? `Aprovecha el envión con ${ctx.pendingTasksSample[0]}.` : 'Buen momento para rematar lo pendiente sin prisa.'
-            ], 'reply_ok');
+    if (extra.needsMoodCheck || charlarMode === 'checkpoint') {
+        const saludo = cp.slot === 'cp1'
+            ? 'Buenos días. ¿Cómo estás al arrancar hoy, con cuerda o algo cansado?'
+            : cp.slot === 'cp2'
+                ? 'Checkpoint de mediodía: ¿cómo va esa batería antes de seguir?'
+                : cp.slot === 'cp3'
+                    ? 'A media tarde: ¿cómo sientes el cuerpo y la cabeza ahora mismo?'
+                    : 'Cierre del día: ¿cómo terminas hoy, agotado o tranquilo?';
+        return {
+            mood: `Check-in ${cp.slot.toUpperCase()}`,
+            speech: saludo,
+            hpPercent: hpActual,
+            mpPercent: mpActual,
+            color: estadoAscii.color,
+            frames: estadoAscii.frames,
+            options: cp.slot === 'cp4' ? ['Agotado', 'Tranquilo', 'Con cuerda'] : ['Cansado', 'Normal', 'Con energía']
+        };
+    }
 
+    if (charlarMode === 'menu') {
+        return {
+            mood: 'Menú',
+            speech: '¿Qué te gustaría revisar ahora mismo?',
+            hpPercent: hpActual,
+            mpPercent: mpActual,
+            color: '#4da6ff',
+            frames: estadoAscii.frames,
+            options: ['Hábitos', 'Tareas', 'Calendario']
+        };
+    }
+
+    if (charlarMode === 'day_facts') {
+        const festivoTxt = ctx.nearbyHolidays.length > 0
+            ? `Festivo cercano: ${ctx.nearbyHolidays.map(f => `${f.nombre} (${f.etiqueta})`).join(' y ')}. `
+            : '';
+        const curiosidad = elegirVarianteAntiRepeticion(CURIOSIDADES_DIA, 'curiosidad');
+        return {
+            mood: 'Radar día',
+            speech: `${festivoTxt}Dato curioso: ${curiosidad}`,
+            hpPercent: hpActual,
+            mpPercent: mpActual,
+            color: '#f5b942',
+            frames: estadoAscii.frames,
+            options: ['Otra curiosidad', 'Ver calendario', 'Cerrar']
+        };
+    }
+
+    if (userPrompt && extra.mode === 'checkpoint_followup') {
+        const base = ctx.energyMood <= 35 ? 'Bajamos revoluciones por hoy. ' : 'Perfecto, ajustamos el pulso. ';
+        const hito = ctx.weekMilestones[0] ? `Esta semana tienes ${ctx.weekMilestones[0]}. ` : '';
+        const topTask = ctx.topRewardTasks[0];
+        const tareaTxt = topTask
+            ? `Veo que tienes una tarea (${topTask.nombre}) que te sumará ${topTask.recompensa || 5} monedas. ${construirConsejoUtilTarea(topTask.nombre)}`
+            : 'Sin prisa: un paso corto y listo.';
         return {
             mood: estadoAscii.mood,
-            speech: `Anotado (${userPrompt}). ${cierre}`,
+            speech: `${base}${hito}${tareaTxt}`.trim(),
             hpPercent: hpActual,
             mpPercent: mpActual,
             color: estadoAscii.color,
@@ -779,82 +921,36 @@ function respuestaLocalFallback(evento = 'neutral', userPrompt = '', allowQuesti
         };
     }
 
-    if (evento === 'positive') {
-        const msg = ctx.affordableRewards.length > 0 && Math.random() < 0.5
-            ? `Buen empujón; ya tienes margen para canjear ${ctx.affordableRewards[0]} si te apetece.`
-            : elegirVarianteAntiRepeticion([
-                'Buen empujón; si ya llevas un tramo largo, un vaso de agua sienta bien.',
-                'Suma limpia. Mantén la inercia sin quemar el tanque.',
-                'Así se construye constancia: un paso más y listo.',
-                ...COMPANION_FALLBACK_LINES.pos_charla
-            ], 'pos');
-
+    if (topicFocus === 'calendar') {
+        const listaHitos = ctx.weekMilestones.length > 0 ? ctx.weekMilestones.join(', ') : 'sin hitos marcados esta semana';
         return {
-            mood: estadoAscii.mood,
-            speech: msg,
+            mood: 'Calendario',
+            speech: `En el radar semanal: ${listaHitos}. Mejor repartir preparación que correr el último día.`,
             hpPercent: hpActual,
             mpPercent: mpActual,
-            color: estadoAscii.color,
+            color: '#4da6ff',
             frames: estadoAscii.frames,
             options: []
         };
     }
 
-    if (evento === 'negative') {
-        const apoyo = ctx.activitySummary.lastDropDetail && Math.random() < 0.45
-            ? `Tropiezo en ${ctx.activitySummary.lastDropDetail} sin drama; deja solo lo esencial.`
-            : elegirVarianteAntiRepeticion([
-                'No pasa nada por soltar cuerda hoy. Recupera aire.',
-                'Un tropiezo no borra la semana; baja exigencia y sigue.',
-                'Día irregular, cero culpa. Haz lo mínimo viable.',
-                ...COMPANION_FALLBACK_LINES.neg_charla
-            ], 'neg');
-
+    if (topicFocus === 'habits') {
+        const hab = ctx.prioridadHoy || 'tu rutina base';
         return {
-            mood: estadoAscii.mood,
-            speech: apoyo,
+            mood: 'Hábitos',
+            speech: `Para ${hab}, calienta un par de minutos y elige un hueco donde no vayas a contrarreloj.`,
             hpPercent: hpActual,
             mpPercent: mpActual,
-            color: estadoAscii.color,
+            color: '#30d158',
             frames: estadoAscii.frames,
             options: []
         };
     }
 
-    let speech;
-    let options = [];
-
-    if (topicFocus === 'tasks' && ctx.pendingTasksSample.length > 0) {
-        const tarea = ctx.pendingTasksSample[0];
-        speech = allowQuestions
-            ? `¿Te apetece tocar "${tarea}" un rato o lo dejas para luego?`
-            : `Tarea en cola: "${tarea}". Un bloque corto y listo.`;
-        options = allowQuestions ? ['Ahora un poco', 'Hoy no toca', 'En pausa'] : [];
-    } else if (topicFocus === 'calendar' && (ctx.milestonesToday.length > 0 || ctx.milestonesTomorrow.length > 0)) {
-        const hito = ctx.milestonesToday[0] || ctx.milestonesTomorrow[0];
-        speech = allowQuestions
-            ? `En calendario asoma "${hito}". ¿Lo preparamos hoy o lo dejamos reposar?`
-            : `Radar de agenda: "${hito}". Sin correr.`;
-        options = allowQuestions ? ['Preparar hoy', 'Más tarde', 'En pausa'] : [];
-    } else if (topicFocus === 'habits' && ctx.prioridadHoy) {
-        speech = allowQuestions
-            ? `¿Cómo ves "${ctx.prioridadHoy}" hoy: con cuerda o mejor otro momento?`
-            : `Hábito pendiente: ${ctx.prioridadHoy}. A tu ritmo.`;
-        options = allowQuestions ? ['1 Hábitos', '2 Tareas', '3 Calendario'] : [];
-    } else if (ctx.moodState === 'agotado_o_bajo') {
-        speech = elegirVarianteAntiRepeticion([
-            'Maná bajo: prioriza descanso o un cierre corto antes que abrir más cosas.',
-            'Hoy vas justo de batería: un cierre mínimo y a descansar.'
-        ], 'low_mp');
-    } else if (allowQuestions) {
-        speech = elegirVarianteAntiRepeticion([
-            ...COMPANION_FALLBACK_LINES.casual_pregunta,
-            '¿Con energía, algo justo o pidiendo un respiro?'
-        ], 'casual_q');
-        options = ['1 Hábitos', '2 Tareas', '3 Calendario'];
-    } else {
-        speech = elegirVarianteAntiRepeticion(COMPANION_FALLBACK_LINES.casual_open, 'casual_open');
-    }
+    const topTask = ctx.topRewardTasks[0];
+    const speech = topTask
+        ? `Veo que tienes una tarea (${topTask.nombre}) que te sumará ${topTask.recompensa || 5} monedas a tus recompensas. ${construirConsejoUtilTarea(topTask.nombre)}`
+        : '¿Café, agua o un estiramiento corto antes de mover ficha?';
 
     return {
         mood: estadoAscii.mood,
@@ -863,7 +959,7 @@ function respuestaLocalFallback(evento = 'neutral', userPrompt = '', allowQuesti
         mpPercent: mpActual,
         color: estadoAscii.color,
         frames: estadoAscii.frames,
-        options
+        options: []
     };
 }
 
@@ -879,91 +975,47 @@ function obtenerMpActual() {
         : geminiCurrentMp;
 }
 
-function construirPromptSistemaAscii(allowQuestions, topicFocus = 'casual') {
-    const reglaTema = {
-        habits: 'TEMA OBLIGATORIO: hábitos y ritmo (puedes sugerir cambiar franja si encaja con "habitsHistorySummary", sin mencionar "forbiddenTopics").',
-        tasks: 'TEMA OBLIGATORIO: tareas pendientes ("pendingTasksSample"). NO centres la respuesta en hábitos.',
-        calendar: 'TEMA OBLIGATORIO: calendario e hitos ("milestonesToday", "milestonesTomorrow"). NO centres la respuesta en hábitos.',
-        casual: 'TEMA OBLIGATORIO: charla cotidiana (café, música, descanso, mesa, clima). NO menciones hábitos ni tareas.'
-    }[topicFocus] || 'TEMA OBLIGATORIO: charla cotidiana.';
+function construirPromptSistemaAscii(allowQuestions, topicFocus = 'casual', extra = {}) {
+    const charlarMode = extra.charlarMode || 'casual_advice';
+    const instruccionModo = {
+        menu: 'MODO MENÚ: pregunta de forma breve qué quiere revisar el usuario y devuelve exactamente las opciones ["Hábitos", "Tareas", "Calendario"].',
+        day_facts: 'MODO DÍA: comparte un festivo cercano de "nearbyHolidays" si aplica y una curiosidad breve y real.',
+        checkpoint: 'MODO CHECKPOINT: pregunta cómo está hoy para calibrar el maná y devuelve 3 chips de ánimo ("Cansado", "Normal", "Con energía").',
+        casual_advice: 'MODO CONSEJO/CHARLA: prioriza "topRewardTasks" (nunca las primeras sin ordenar). Comenta monedas si > 0 y da un consejo práctico (herramientas, ropa, gafas/guantes, luz natural o estiramientos).'
+    }[charlarMode] || 'Conversación amistosa.';
 
     const reglaPreguntas = allowQuestions
-        ? [
-            'Puedes soltar UNA pregunta corta y natural acorde al TEMA OBLIGATORIO.',
-            'Si "isQuestion" es true, devuelve 2 o 3 "options" breves (máx. 24 chars) que permitan gestionar el ánimo/maná o elegir tema ("1 Hábitos", "2 Tareas", "3 Calendario").',
-            'Si "isQuestion" es false, "options" debe ir vacío [].'
-        ]
-        : [
-            'NO hagas preguntas ni uses signos de interrogación.',
-            'Devuelve "isQuestion": false y "options": [].',
-            'Si mode es "conclusion_after_reply", cierra el intercambio con naturalidad en 1 frase acorde a userReply.'
-        ];
+        ? 'Puedes incluir una pregunta corta si encaja; si "isQuestion" es true, devuelve 2-3 "options" breves (máx. 24 chars).'
+        : 'NO hagas preguntas ni uses signos de interrogación. Devuelve "isQuestion": false y "options": [].';
 
     return [
-        'Roleplay: eres un compañero de escritorio con estética pixel-art/RPG cozy para SchedulerR1. Amigable, cercano, con humor seco ligero y CERO cringe (nada de "¡Tú puedes!", "¡Vamos campeón!", coach corporativo ni sermones).',
-        'Estilo: español coloquial natural (como un amigo tomando café), 1 o 2 frases cortas. Apto para todo público.',
-        reglaTema,
-        'PROHIBICIÓN DE TEMAS: NO menciones ni parafrasees nada de "forbiddenTopics" (ni colada, lavadora o ruido nocturno si están ahí).',
-        'REGLA ESTRICTA DE ESTADO: PROHIBIDO afirmar que un hábito o tarea ya está hecho, terminado o guardado salvo que aparezca en "completedTodaySample" o "completedTasksToday". Si "hasCompletedToday" es false, trata "prioridadHoy" y "pendingHabitsToday" solo como pendientes o ni los nombres.',
-        'ANTI-REPETICIÓN: NO repitas ni parafrasees las frases de "recentSpeeches"; cambia de ángulo o tema.',
-        'No recites números, porcentajes ni listas de métricas salvo que salga solo en una broma corta.',
-        ...reglaPreguntas,
+        'Roleplay: buen amigo y compañero de escritorio cozy para SchedulerR1. Tono sosegado, didáctico y sin cringe.',
+        instruccionModo,
+        'PROHIBICIÓN: NO menciones "forbiddenTopics" (colada, lavadora, ruido nocturno).',
+        'ANTI-REPETICIÓN: NO repitas ni parafrasees "recentSpeeches".',
+        reglaPreguntas,
         'Devuelve ÚNICAMENTE un JSON válido (sin markdown):',
-        '{',
-        '  "mood": "1-2 palabras (ej. De relax, En su salsa, Café listo, Chispa)",',
-        '  "speech": "frase corta y humana",',
-        '  "isQuestion": false,',
-        '  "asciiFrames": ["frame1", "frame2"],',
-        '  "options": []',
-        '}',
-        'asciiFrames: 2 o 3 frames ASCII de hasta 3 líneas y 11 chars de ancho, acordes al tono.'
+        '{"mood":"1-2 palabras","speech":"texto corto","isQuestion":false,"asciiFrames":["frame1","frame2"],"options":[]}'
     ].join('\n');
 }
 
 function construirPayloadModelo(modelo, systemPrompt, userContextJson) {
     const esGemma = /^gemma-/i.test(modelo);
-
     if (esGemma) {
         return {
-            contents: [
-                {
-                    role: 'user',
-                    parts: [
-                        {
-                            text: `[INSTRUCCIONES DEL SISTEMA]\n${systemPrompt}\n\n[CONTEXTO Y RITMO]\n${userContextJson}`
-                        }
-                    ]
-                }
-            ],
-            generationConfig: {
-                temperature: 0.85,
-                maxOutputTokens: 360
-            }
+            contents: [{ role: 'user', parts: [{ text: `[SISTEMA]\n${systemPrompt}\n\n[CONTEXTO]\n${userContextJson}` }] }],
+            generationConfig: { temperature: 0.85, maxOutputTokens: 380 }
         };
     }
-
     return {
-        systemInstruction: {
-            parts: [{ text: systemPrompt }]
-        },
-        contents: [
-            {
-                role: 'user',
-                parts: [{ text: userContextJson }]
-            }
-        ],
-        generationConfig: {
-            temperature: 0.85,
-            maxOutputTokens: 360,
-            responseMimeType: 'application/json'
-        }
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userContextJson }] }],
+        generationConfig: { temperature: 0.85, maxOutputTokens: 380, responseMimeType: 'application/json' }
     };
 }
 
 const clampPctSafe = (v) =>
-    typeof clampPct === 'function'
-        ? clampPct(v)
-        : Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    typeof clampPct === 'function' ? clampPct(v) : Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 
 function extraerTextoGemini(data) {
     const parts = data?.candidates?.[0]?.content?.parts;
@@ -973,105 +1025,17 @@ function extraerTextoGemini(data) {
 }
 
 function parsearJsonSeguro(rawText) {
-    const limpio = String(rawText || '')
-        .replace(/^\uFEFF/, '')
-        .replace(/```(?:json)?\s*/gi, '')
-        .replace(/```/g, '')
-        .trim();
-
-    const extraerBloqueObjeto = (texto) => {
-        const inicio = texto.indexOf('{');
-        if (inicio === -1) return texto;
-
-        let profundidad = 0;
-        let enCadena = false;
-        let escape = false;
-
-        for (let i = inicio; i < texto.length; i += 1) {
-            const ch = texto[i];
-            if (escape) {
-                escape = false;
-                continue;
-            }
-            if (ch === '\\') {
-                escape = true;
-                continue;
-            }
-            if (ch === '"') {
-                enCadena = !enCadena;
-                continue;
-            }
-            if (enCadena) continue;
-
-            if (ch === '{') profundidad += 1;
-            else if (ch === '}') {
-                profundidad -= 1;
-                if (profundidad === 0) {
-                    return texto.slice(inicio, i + 1);
-                }
-            }
-        }
-        return texto.slice(inicio);
-    };
-
-    const repararSaltosEnCadenas = (texto) => {
-        let out = '';
-        let enCadena = false;
-        let escape = false;
-
-        for (let i = 0; i < texto.length; i += 1) {
-            const ch = texto[i];
-            if (escape) {
-                out += ch;
-                escape = false;
-                continue;
-            }
-            if (ch === '\\') {
-                out += ch;
-                escape = true;
-                continue;
-            }
-            if (ch === '"') {
-                enCadena = !enCadena;
-                out += ch;
-                continue;
-            }
-            if (enCadena && (ch === '\n' || ch === '\r')) {
-                if (ch === '\r' && texto[i + 1] === '\n') i += 1;
-                out += '\\n';
-                continue;
-            }
-            out += ch;
-        }
-        return out;
-    };
-
-    const candidato = extraerBloqueObjeto(limpio)
-        .replace(/,\s*([}\]])/g, '$1');
-
+    const limpio = String(rawText || '').replace(/^\uFEFF/, '').replace(/```(?:json)?\s*/gi, '').replace(/```/g, '').trim();
+    const inicio = limpio.indexOf('{');
+    const candidato = inicio >= 0 ? limpio.slice(inicio, limpio.lastIndexOf('}') + 1).replace(/,\s*([}\]])/g, '$1') : limpio;
     try {
         return JSON.parse(candidato);
     } catch {
-        const reparado = repararSaltosEnCadenas(candidato)
-            .replace(/,\s*([}\]])/g, '$1');
-        try {
-            return JSON.parse(reparado);
-        } catch {
-            const speechMatch = limpio.match(/"speech"\s*:\s*"([\s\S]*?)"\s*(?:,|})/);
-            const moodMatch = limpio.match(/"mood"\s*:\s*"([^"]*)"/);
-            const isQMatch = limpio.match(/"isQuestion"\s*:\s*(true|false)/i);
-
-            if (speechMatch) {
-                return {
-                    mood: moodMatch ? moodMatch[1] : 'En foco',
-                    speech: speechMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"'),
-                    isQuestion: isQMatch ? isQMatch[1].toLowerCase() === 'true' : false,
-                    asciiFrames: asciiFramesActuales,
-                    options: []
-                };
-            }
-            throw new Error('JSON inválido en respuesta del modelo');
+        const speechMatch = limpio.match(/"speech"\s*:\s*"([\s\S]*?)"\s*(?:,|})/);
+        if (speechMatch) {
+            return { mood: 'En foco', speech: speechMatch[1].replace(/\\n/g, '\n'), isQuestion: false, asciiFrames: asciiFramesActuales, options: [] };
         }
+        throw new Error('JSON inválido en respuesta del modelo');
     }
 }
 
@@ -1088,13 +1052,9 @@ function leerCacheRespuesta(contextKey) {
 
 function guardarCacheRespuesta(contextKey, data) {
     try {
-        localStorage.setItem(GEMINI_CACHE_KEY, JSON.stringify({
-            key: contextKey,
-            ts: Date.now(),
-            data
-        }));
+        localStorage.setItem(GEMINI_CACHE_KEY, JSON.stringify({ key: contextKey, ts: Date.now(), data }));
     } catch {
-        // Ignorar errores de cuota de localStorage
+        // Ignorar errores de cuota
     }
 }
 
@@ -1114,20 +1074,14 @@ async function consultarModeloAIStudio(modelo, systemPrompt, userContextJson, pa
             body: JSON.stringify(payload),
             signal: controller.signal
         });
-
         if (!resp.ok) {
-            const errBody = await resp.text().catch(() => '');
-            const err = new Error(`[${modelo}] HTTP ${resp.status}: ${errBody.slice(0, 120)}`);
+            const err = new Error(`[${modelo}] HTTP ${resp.status}`);
             err.status = resp.status;
             throw err;
         }
-
         const data = await resp.json();
         const rawText = extraerTextoGemini(data);
-        if (!rawText) {
-            throw new Error(`[${modelo}] Respuesta vacía`);
-        }
-
+        if (!rawText) throw new Error(`[${modelo}] Respuesta vacía`);
         return parsearJsonSeguro(rawText);
     } finally {
         clearTimeout(timer);
@@ -1150,18 +1104,16 @@ async function pedirFeedbackGemini(esAutomatica = false, userPrompt = '', extra 
     if (geminiBusy) return;
 
     const tieneApiKey = Boolean(geminiConfig.apiKey);
-    const cooldownMs = tieneApiKey
-        ? GEMINI_CLICK_COOLDOWN_WITH_KEY_MS
-        : GEMINI_CLICK_COOLDOWN_NO_KEY_MS;
-
-    const bloqueoRestanteMs = obtenerRestanteBloqueoPreguntasMs();
-    const esConclusion = extra.mode === 'conclusion_after_reply';
-    const allowQuestions = !esConclusion && bloqueoRestanteMs === 0;
-    const mode = extra.mode || (allowQuestions ? 'open' : 'recommendation_only');
+    const cp = leerEstadoCheckpoint();
+    const esClicCharla = !esAutomatica && !userPrompt;
+    const charlarMode = esClicCharla ? elegirSiguienteModoCharlar(extra.charlarMode || '') : (extra.charlarMode || 'casual_advice');
+    const needsMoodCheck = charlarMode === 'checkpoint' && !cp.completedSlots.includes(cp.slot);
+    const esFollowUp = extra.mode === 'checkpoint_followup';
+    const allowQuestions = needsMoodCheck || charlarMode === 'menu' || charlarMode === 'day_facts' || (!esFollowUp && obtenerRestanteBloqueoPreguntasMs() === 0);
     const topicFocus = elegirSiguienteTema(extra.topicFocus || '');
 
     if (esAutomatica) {
-        if (!geminiConfig.autoAsk || !tieneApiKey || !allowQuestions) {
+        if (!geminiConfig.autoAsk || !tieneApiKey) {
             actualizarEstadoAvatarLocal('neutral', userPrompt);
             return;
         }
@@ -1178,67 +1130,42 @@ async function pedirFeedbackGemini(esAutomatica = false, userPrompt = '', extra 
     if (askBtn) askBtn.disabled = true;
 
     try {
-        const esClicCharla = !esAutomatica && !userPrompt;
-        if (esClicCharla) {
-            geminiChatTurn += 1;
-        }
+        if (esClicCharla) geminiChatTurn += 1;
 
         if (!esAutomatica) {
             const ahora = Date.now();
+            const cooldownMs = tieneApiKey ? GEMINI_CLICK_COOLDOWN_WITH_KEY_MS : GEMINI_CLICK_COOLDOWN_NO_KEY_MS;
             const restante = cooldownMs - (ahora - geminiLastClickAt);
             geminiLastClickAt = ahora;
-
-            const esperaMs = restante > 0
-                ? restante
-                : (tieneApiKey ? 0 : LOCAL_THINK_DELAY_MS);
-
+            const esperaMs = restante > 0 ? restante : (tieneApiKey ? 0 : LOCAL_THINK_DELAY_MS);
             if (esperaMs > 0) {
-                await esperarConAnimacionPensando(
-                    esperaMs,
-                    geminiAbortController.signal,
-                    tieneApiKey ? 'Leyendo el pulso del día...' : 'Pensando una respuesta ...'
-                );
+                await esperarConAnimacionPensando(esperaMs, geminiAbortController.signal);
             }
         }
 
-        if (!tieneApiKey) {
-            if (!esAutomatica) {
-                const fbLocal = respuestaLocalFallback('neutral', userPrompt, allowQuestions, topicFocus);
-                renderGuiaUI({
-                    ...fbLocal,
-                    mood: userPrompt ? 'Listo' : 'Check-in'
-                });
-            }
-            return;
-        }
-
-        const cuotaBloqueoMs = obtenerRestanteBloqueoCuotaMs();
-        if (cuotaBloqueoMs > 0) {
-            if (!esAutomatica) {
-                const minRestantes = Math.max(1, Math.ceil(cuotaBloqueoMs / 60000));
-                const fbLocal = respuestaLocalFallback('neutral', userPrompt, false, topicFocus);
-                renderGuiaUI({
-                    ...fbLocal,
-                    mood: 'Pausa cuota',
-                    speech: `Cuota/saldo en pausa (~${minRestantes} min). ${fbLocal.speech}`,
-                    options: []
-                });
-            }
-            return;
-        }
-
-        const systemPrompt = construirPromptSistemaAscii(allowQuestions, topicFocus);
-        const contexto = construirContextoApp(userPrompt, {
-            mode,
+        const extraCtx = {
+            mode: extra.mode || charlarMode,
+            charlarMode,
             allowQuestions,
             topicFocus,
+            needsMoodCheck,
+            inFollowUp: esFollowUp,
             mpDeltaApplied: extra.mpDeltaApplied || 0,
             chatTurn: geminiChatTurn
-        });
+        };
+
+        if (!tieneApiKey || obtenerRestanteBloqueoCuotaMs() > 0) {
+            if (!esAutomatica) {
+                const fbLocal = respuestaLocalFallback('neutral', userPrompt, allowQuestions, topicFocus, extraCtx);
+                renderGuiaUI(fbLocal);
+            }
+            return;
+        }
+
+        const systemPrompt = construirPromptSistemaAscii(allowQuestions, topicFocus, extraCtx);
+        const contexto = construirContextoApp(userPrompt, extraCtx);
         const userContextJson = JSON.stringify(contexto);
-        const cacheKey = esClicCharla
-            ? `${mode}|${topicFocus}|turn:${geminiChatTurn}|${obtenerFechaHoyLocalSegura()}|${obtenerHpActual()}|${obtenerMpActual()}`
-            : `${mode}|${topicFocus}|${userContextJson}|${obtenerHpActual()}|${obtenerMpActual()}`;
+        const cacheKey = `${charlarMode}|${topicFocus}|turn:${geminiChatTurn}|${obtenerFechaHoyLocalSegura()}|${obtenerMpActual()}`;
 
         if (esAutomatica) {
             const cached = leerCacheRespuesta(cacheKey);
@@ -1256,16 +1183,6 @@ async function pedirFeedbackGemini(esAutomatica = false, userPrompt = '', extra 
             }
         }
 
-        renderGuiaUI({
-            mood: 'Pensando',
-            speech: allowQuestions ? 'Leyendo el pulso del día...' : 'Revisando tu ritmo y contexto...',
-            hpPercent: obtenerHpActual(),
-            mpPercent: obtenerMpActual(),
-            color: '#f5b942',
-            frames: ['  ( •_•)\n  . . .', '  ( •_•.)\n  . . .'],
-            options: ['Cancelar']
-        });
-
         const modeloPrevio = localStorage.getItem(GEMINI_WORKING_MODEL_KEY);
         const ordenModelos = modeloPrevio
             ? [modeloPrevio, ...GEMINI_MODELS_CASCADE.filter(m => m !== modeloPrevio)]
@@ -1276,73 +1193,47 @@ async function pedirFeedbackGemini(esAutomatica = false, userPrompt = '', extra 
 
         for (const modelo of ordenModelos) {
             try {
-                parsed = await consultarModeloAIStudio(
-                    modelo,
-                    systemPrompt,
-                    userContextJson,
-                    geminiAbortController.signal
-                );
+                parsed = await consultarModeloAIStudio(modelo, systemPrompt, userContextJson, geminiAbortController.signal);
                 localStorage.setItem(GEMINI_WORKING_MODEL_KEY, modelo);
                 break;
             } catch (err) {
-                if (err?.name === 'AbortError' && geminiAbortController?.signal.aborted && !err.message?.includes('timeout')) {
-                    throw err;
-                }
+                if (err?.name === 'AbortError' && geminiAbortController?.signal.aborted && !err.message?.includes('timeout')) throw err;
                 ultimoError = err;
-                if (err.status === 404 && modelo === modeloPrevio) {
-                    localStorage.removeItem(GEMINI_WORKING_MODEL_KEY);
-                }
-                console.warn('[Cascada AI Studio] Saltando modelo:', err.message);
-                if (err.status === 401 || err.status === 403 || err.status === 429 || err.status === 402) {
-                    if (err.status === 429 || err.status === 402) {
-                        activarBloqueoCuota(GEMINI_QUOTA_COOLDOWN_MS);
-                    }
+                if (err.status === 429 || err.status === 402) {
+                    activarBloqueoCuota(GEMINI_QUOTA_COOLDOWN_MS);
                     break;
                 }
             }
         }
 
-        if (!parsed) {
-            throw ultimoError || new Error('Ningún modelo de la cascada respondió');
-        }
-
-        if (esAutomatica) {
-            localStorage.setItem(GEMINI_AUTO_TS_KEY, String(Date.now()));
-        }
+        if (!parsed) throw ultimoError || new Error('Sin respuesta');
+        if (esAutomatica) localStorage.setItem(GEMINI_AUTO_TS_KEY, String(Date.now()));
 
         const speech = parsed.speech || 'Listo para el siguiente paso.';
-        const esPreguntaReal = allowQuestions && Boolean(parsed.isQuestion) && speech.includes('?');
-        const optionsLimpias = esPreguntaReal && Array.isArray(parsed.options)
-            ? parsed.options.map(o => String(o).trim()).filter(Boolean).slice(0, 4)
-            : [];
-
-        const mpActual = obtenerMpActual();
+        const optionsLimpias = charlarMode === 'menu'
+            ? ['Hábitos', 'Tareas', 'Calendario']
+            : (Array.isArray(parsed.options) ? parsed.options.map(o => String(o).trim()).filter(Boolean).slice(0, 4) : []);
 
         guardarCacheRespuesta(cacheKey, {
-            mood: parsed.mood || (allowQuestions ? 'En foco' : 'Consejo'),
+            mood: parsed.mood || 'En foco',
             speech,
             asciiFrames: Array.isArray(parsed.asciiFrames) ? parsed.asciiFrames : asciiFramesActuales,
             options: optionsLimpias
         });
 
         renderGuiaUI({
-            mood: parsed.mood || (allowQuestions ? 'En foco' : 'Consejo'),
+            mood: parsed.mood || 'En foco',
             speech,
             hpPercent: obtenerHpActual(),
-            mpPercent: mpActual,
-            color: allowQuestions ? '#4da6ff' : '#30d158',
+            mpPercent: obtenerMpActual(),
+            color: '#4da6ff',
             frames: Array.isArray(parsed.asciiFrames) ? parsed.asciiFrames : asciiFramesActuales,
             options: optionsLimpias
         });
     } catch (err) {
         if (err?.name === 'AbortError') return;
-        console.warn('[Gemini BYOK]', err);
-        const fb = respuestaLocalFallback('neutral', userPrompt, allowQuestions, topicFocus);
-        renderGuiaUI({
-            ...fb,
-            mood: 'Error IA',
-            speech: `No se pudo leer la respuesta: ${err.message}`
-        });
+        const fb = respuestaLocalFallback('neutral', userPrompt, allowQuestions, topicFocus, { charlarMode });
+        renderGuiaUI({ ...fb, mood: 'Local', speech: `${fb.speech}` });
     } finally {
         geminiAbortController = null;
         geminiBusy = false;
@@ -1356,68 +1247,72 @@ function responderGuiaConChip(textoChip) {
         return;
     }
 
-    // Ajuste manual directo desde la burbuja de Maná (100% local, sin gastar cuota LLM)
     const matchPct = String(textoChip || '').trim().match(/^(0|25|50|75|100)%$/);
     if (matchPct) {
         const nuevoMp = clampPctSafe(Number(matchPct[1]));
         ajusteManualManaActivo = false;
         geminiCurrentMp = nuevoMp;
-
         if (typeof state !== 'undefined') {
             state.guideMp = nuevoMp;
             state.updatedAt = Date.now();
-            if (typeof guardarEstado === 'function') {
-                guardarEstado();
-            } else if (typeof guardarLocalSolo === 'function') {
-                guardarLocalSolo();
-            }
+            if (typeof guardarEstado === 'function') guardarEstado();
+            else if (typeof guardarLocalSolo === 'function') guardarLocalSolo();
         }
-
         const box = document.getElementById('hud-bubble-info');
         if (box) box.style.display = 'none';
         hudInfoActiva = null;
-
-        const estadoLocal = seleccionarEstadoAsciiLocal('neutral', construirContextoApp());
         renderGuiaUI({
-            mood: estadoLocal.mood,
-            speech: `Maná ajustado al ${nuevoMp}%. ${nuevoMp <= 25 ? 'Tómatelo con calma hoy.' : 'Listo para seguir a tu ritmo.'}`,
+            mood: 'Ajustado',
+            speech: `Maná ajustado al ${nuevoMp}%.`,
             hpPercent: obtenerHpActual(),
             mpPercent: nuevoMp,
-            color: estadoLocal.color,
-            frames: estadoLocal.frames,
+            color: '#32ade6',
+            frames: asciiFramesActuales,
             options: []
         });
         return;
     }
 
     const limpio = String(textoChip || '').trim().toLowerCase();
-    const mapaTemas = {
-        '1 hábitos': 'habits',
-        '1 habitos': 'habits',
-        'hábitos': 'habits',
-        'habitos': 'habits',
-        '2 tareas': 'tasks',
-        'tareas': 'tasks',
-        '3 calendario': 'calendar',
-        'calendario': 'calendar'
-    };
-    const temaElegido = mapaTemas[limpio];
-    if (temaElegido) {
-        const delta = ajustarManaPorRespuesta(textoChip);
+    if (limpio === 'hábitos' || limpio === 'habitos') {
+        pedirFeedbackGemini(false, textoChip, { charlarMode: 'casual_advice', topicFocus: 'habits' });
+        return;
+    }
+    if (limpio === 'tareas') {
+        pedirFeedbackGemini(false, textoChip, { charlarMode: 'casual_advice', topicFocus: 'tasks' });
+        return;
+    }
+    if (limpio === 'calendario' || limpio === 'ver calendario') {
+        pedirFeedbackGemini(false, textoChip, { charlarMode: 'casual_advice', topicFocus: 'calendar' });
+        return;
+    }
+    if (limpio === 'otra curiosidad') {
+        pedirFeedbackGemini(false, textoChip, { charlarMode: 'day_facts' });
+        return;
+    }
+
+    const cp = leerEstadoCheckpoint();
+    const delta = ajustarManaPorRespuesta(textoChip);
+    const esRespuestaCheckpoint = !cp.completedSlots.includes(cp.slot) &&
+        /\b(cansado|agotado|normal|tranquilo|con energía|con energia|con cuerda|bien|mal)\b/i.test(limpio);
+
+    if (esRespuestaCheckpoint) {
+        guardarEstadoCheckpoint({
+            ...cp,
+            completedSlots: [...cp.completedSlots, cp.slot],
+            pendingFollowUpSlot: cp.slot,
+            lastMoodAnswer: textoChip
+        });
         pedirFeedbackGemini(false, textoChip, {
-            mode: 'open',
-            topicFocus: temaElegido,
+            mode: 'checkpoint_followup',
+            charlarMode: 'casual_advice',
             mpDeltaApplied: delta
         });
         return;
     }
 
-    const delta = ajustarManaPorRespuesta(textoChip);
     activarBloqueoPreguntas(GEMINI_QUESTION_COOLDOWN_MS);
-    pedirFeedbackGemini(false, textoChip, {
-        mode: 'conclusion_after_reply',
-        mpDeltaApplied: delta
-    });
+    pedirFeedbackGemini(false, textoChip, { mode: 'conclusion_after_reply', mpDeltaApplied: delta });
 }
 
 function registrarPulsoActividad(tipo, detalle = '') {
@@ -1425,7 +1320,7 @@ function registrarPulsoActividad(tipo, detalle = '') {
         const prev = JSON.parse(localStorage.getItem(GEMINI_ACTIVITY_LOG_KEY) || '[]');
         const lista = Array.isArray(prev) ? prev : [];
         lista.push({
-            tipo, // 'habito_ok' | 'habito_fallo' | 'tarea_ok' | 'canje'
+            tipo,
             detalle: String(detalle || '').slice(0, 60),
             date: obtenerFechaHoyLocalSegura(),
             at: new Date().toISOString().slice(11, 16)
@@ -1448,7 +1343,7 @@ function leerPulsoActividad() {
 }
 
 function actualizarEstadoAvatarLocal(evento = 'neutral', userPrompt = '') {
-    const fb = respuestaLocalFallback(evento, userPrompt, false, 'casual');
+    const fb = respuestaLocalFallback(evento, userPrompt, false, 'casual', { charlarMode: 'casual_advice' });
     renderGuiaUI(fb);
 }
 
@@ -1471,9 +1366,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('DOMContentLoaded', () => {
-    if (typeof recargarManaDiarioSiCorresponde === 'function') {
-        recargarManaDiarioSiCorresponde();
-    }
+    if (typeof recargarManaDiarioSiCorresponde === 'function') recargarManaDiarioSiCorresponde();
     geminiCurrentMp = obtenerMpActual();
     sincronizarInputsGemini();
     actualizarEstadoAvatarLocal('neutral');
